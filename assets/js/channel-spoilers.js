@@ -7,7 +7,10 @@
     var suspended = false, disposed = false, mainDisplay;
     if (storage.scope === 'guest') { rules = storage.local.get('channel_spoiler_settings') || {}; config.now = Math.floor(Date.now()/1000); }
     function current() { return !disposed && storage.isCurrent(); }
-    function text(element,value) { if (element.textContent !== value) element.textContent = value; }
+    function titleText(element,value) {
+        if (element.textContent !== value) element.textContent = value;
+        attribute(element,'title',value);
+    }
     function attribute(element,name,value) { if (element.getAttribute(name) !== value) element.setAttribute(name,value); }
     function decision(channel,published,kind) {
         var rule = rules[channel], known = Number.isFinite(published) && published >= 1104537600;
@@ -29,7 +32,7 @@
         setDocumentTitle(value);
         if (window.player_data) window.player_data.title = value;
         if (window.shareOptions) window.shareOptions.title = value;
-        document.querySelectorAll('.vjs-overlay [data-spoiler-title]').forEach(function (element) { text(element,value); });
+        document.querySelectorAll('.vjs-overlay [data-spoiler-title]').forEach(function (element) { titleText(element,value); });
     }
     function identity(element,kind,result) {
         var rule = rules[element.dataset.spoilerChannel];
@@ -59,7 +62,7 @@
             var restoredRow = element.closest('[data-dearrow-row]');
             if (restoredRow && !restoredRow.querySelector('.dearrow-reveal')) restoredRow.classList.remove('dearrow-title-row');
             if (entry.masked) {
-                resetDeArrow(element); text(element,entry.original); entry.masked = false;
+                resetDeArrow(element); titleText(element,entry.original); entry.masked = false;
                 if (element.hasAttribute('data-dearrow-watch') && primary(element)) updateMain(entry.original);
                 if (window.InvidiousDeArrow) InvidiousDeArrow.rescan(element);
             }
@@ -70,7 +73,7 @@
         function show() {
             var value = suspended || entry.index === 0 ? result.label : entry.index === 1 && entry.replacement ? entry.replacement : entry.original;
             if (element.hasAttribute('data-dearrow-watch') && !primary(element)) value = mainDisplay || result.label;
-            text(element,value);
+            titleText(element,value);
             if (entry.button) {
                 entry.button.disabled = suspended || entry.loading;
                 attribute(entry.button,'aria-label',entry.loading ? config.labels.loading : entry.index === 0 ? config.labels.reveal_title : entry.index === 1 && entry.replacement ? config.labels.next_original : config.labels.hide_title);
@@ -125,7 +128,7 @@
             if (!placeholder || !placeholder.classList.contains('spoiler-placeholder')) {
                 placeholder = document.createElement('span'); placeholder.className = 'spoiler-placeholder'; element.replaceChildren(placeholder);
             }
-            text(placeholder,result.label);
+            if (placeholder.textContent !== result.label) placeholder.textContent = result.label;
             attribute(element,'aria-label',config.labels.reveal_thumbnail); attribute(entry.target,'aria-label',config.labels.reveal_thumbnail);
             if (entry.target === element) attribute(element,'role','button'); entry.target.tabIndex = 0;
         } else {

@@ -1016,6 +1016,11 @@ for(const engine of engines) {
         const {page,context,errors}=await setup(engine,'browse','light',{fixture:'d3-search-false',url:'/search?q=light'});
         assert.equal(await page.locator('[data-browse-items] .media-row').count(),5);
         for(const kind of ['video','channel','playlist','hashtag','unavailable'])assert.equal(await page.locator(`[data-kind="${kind}"]`).count(),1);
+        for (const kind of ['video','channel','playlist','hashtag']) {
+            const link = page.locator(`[data-kind="${kind}"] .media-title a`);
+            await link.hover();
+            assert.equal(await link.evaluate(el => (el.querySelector('[title]') || el).title), await link.textContent());
+        }
         assert.match(await page.locator('[data-kind=video] .media-meta').innerText(),/0 views/);
         assert.equal(await page.locator('[data-kind=channel] img').count(),1,'provided channel avatar');
         assert.ok(!(await page.locator('[data-kind=channel]').innerText()).includes('0 videos'),'unknown channel video count omitted');

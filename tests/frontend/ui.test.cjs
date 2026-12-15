@@ -1680,6 +1680,7 @@ for (const engine of engines) {
         assert.match(await page.locator('[data-direction=previous]').getAttribute('href'),/index=1/);
         assert.match(await page.locator('[data-direction=next]').getAttribute('href'),/index=3/);
         assert.equal(await page.locator('#queue-title').textContent(),'Light & motion <study>');
+        assert.equal(await page.locator('#queue-title').getAttribute('title'),'Light & motion <study>');
         assert.equal(await page.locator('.recommendations a[href*="list="]').count(),0);
         await Promise.all([page.waitForURL(url=>url.searchParams.get('v')==='nextvideo01'),page.evaluate(()=>player.trigger('ended'))]);
         assert.equal(new URL(page.url()).searchParams.get('index'),'3');
@@ -2304,11 +2305,13 @@ for (const engine of engines) {
         const reveal = heading.locator('..').locator('.dearrow-reveal');
         await heading.hover();
         assert.equal(await heading.textContent(), replacement);
+        assert.equal(await heading.getAttribute('title'), replacement);
         const bounds = await reveal.boundingBox();
         await reveal.hover();
         assert.equal(await heading.textContent(), replacement);
         await reveal.click();
         assert.equal(await heading.textContent(), original);
+        assert.equal(await heading.getAttribute('title'), original);
         assert.deepEqual(await reveal.boundingBox(), bounds);
         assert.equal(await page.locator('.dearrow-tooltip').count(), 0);
         await reveal.click();
@@ -2328,6 +2331,7 @@ for (const engine of engines) {
         const duplicate = page.locator('#playlist [data-dearrow-id="' + id + '"]').first();
         await duplicate.scrollIntoViewIfNeeded();
         await page.waitForFunction(() => document.querySelector('#playlist [data-dearrow-id="2isYuQZMbdU"]').textContent.startsWith('A clear title'));
+        assert.equal(await duplicate.getAttribute('title'), replacement);
         assert.equal(requests.filter(url => url === '/api/v1/dearrow/' + id).length, 1);
         assert.equal(await page.locator('.queue-playing').count(), 1);
         assert.ok((await page.locator('.recommendation img').first().getAttribute('src')).startsWith('/vi/'));
@@ -4514,9 +4518,11 @@ for (const engine of engines) {
         const icon = cards.nth(0).locator('.spoiler-title-reveal');
         await icon.hover();
         assert.equal(await cards.nth(0).locator('[data-spoiler-title]').textContent(), 'Title hidden');
+        assert.equal(await cards.nth(0).locator('[data-spoiler-title]').getAttribute('title'), 'Title hidden');
         await icon.focus();
         await page.keyboard.press('Enter');
         assert.equal(await cards.nth(0).locator('[data-spoiler-title]').textContent(), 'Original <title> 0');
+        assert.equal(await cards.nth(0).locator('[data-spoiler-title]').getAttribute('title'), 'Original <title> 0');
         await icon.click();
         assert.equal(await cards.nth(0).locator('[data-spoiler-title]').textContent(), 'Title hidden');
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -4624,6 +4630,7 @@ for (const engine of engines) {
     test(`${engine}: channel spoilers preserve no-JavaScript masking and account settings`, async () => {
         const {page, context, errors} = await pageFor(engine, {fixture: 'spoiler-cards-original', javascript: false});
         assert.equal(await page.locator('[data-spoiler-title]').first().textContent(), 'Title hidden');
+        assert.equal(await page.locator('[data-spoiler-title]').first().getAttribute('title'), 'Title hidden');
         assert.equal(await page.locator('.spoiler-title-reveal').count(), 0);
         assert.match(await page.locator('.spoiler-placeholder').nth(1).textContent(), /upload date unknown/);
         assert.deepEqual(errors, []);

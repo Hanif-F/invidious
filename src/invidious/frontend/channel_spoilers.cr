@@ -134,11 +134,12 @@ module Invidious::Frontend::ChannelSpoilers
   def title(env, id : String, ucid : String, original : String, published : Time?, watch = false, dearrow = true, tag = "span", *, custom = false) : String
     original = Invidious::OriginalTitles.title(env, id, original) unless custom
     base = %( dir="auto"#{dearrow ? " data-dearrow-id=\"#{HTML.escape(id)}\"" : ""}#{watch ? " data-dearrow-watch" : ""})
-    return %(<#{tag}#{base}>#{HTML.escape(original)}</#{tag}>) unless applies?(env, ucid, :title)
+    escaped_original = HTML.escape(original)
+    return %(<#{tag}#{base} title="#{escaped_original}">#{escaped_original}</#{tag}>) unless applies?(env, ucid, :title)
     date = publication(env, id, published)
     hidden = hidden?(env, ucid, date, :title)
-    text = hidden ? label(env, :title, date.nil?) : original
-    %(<#{tag}#{base}#{attributes(env, id, ucid, date, :title)} data-spoiler-original="#{HTML.escape(original)}">#{HTML.escape(text)}</#{tag}>)
+    text = hidden ? HTML.escape(label(env, :title, date.nil?)) : escaped_original
+    %(<#{tag}#{base}#{attributes(env, id, ucid, date, :title)} data-spoiler-original="#{escaped_original}" title="#{text}">#{text}</#{tag}>)
   end
 
   def thumbnail(env, id : String, ucid : String, published : Time?, normal : String, url = "/vi/#{id}/mqdefault.jpg") : String

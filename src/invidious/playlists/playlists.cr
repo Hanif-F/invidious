@@ -676,7 +676,7 @@ module Invidious::Playlists::Playlists
         html << Invidious::Frontend::WatchedIndicator.render(id, length, watched.includes?(id))
         html << %(<span class="duration">#{recode_length_seconds(length)}</span>) if desktop && length > 0
         html << "</span>"
-        title_html = spoiler_env ? Invidious::Frontend::ChannelSpoilers.title(spoiler_env, id, channel, video["title"].as_s, date) : %(<span data-dearrow-id="#{HTML.escape(id)}">#{title}</span>)
+        title_html = spoiler_env ? Invidious::Frontend::ChannelSpoilers.title(spoiler_env, id, channel, video["title"].as_s, date) : %(<span data-dearrow-id="#{HTML.escape(id)}" title="#{title}">#{title}</span>)
         count = Invidious::Videos::ViewCounts.from_api(video.as_h)
         unless desktop
           html << %(<span><span class="queue-title" dir="auto">#{title_html}</span><span class="queue-meta" dir="auto">)

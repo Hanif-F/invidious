@@ -106,7 +106,8 @@ async function get_playlist(plid, removedNotice, focusIndex) {
         playlist.innerHTML = response.playlistHtml; queueUnavailable = false;
         var metadata = playlist.querySelector('.queue-metadata');
         if (metadata) {
-            document.getElementById('queue-title').textContent = metadata.dataset.title;
+            var queueTitle = document.getElementById('queue-title');
+            queueTitle.textContent = queueTitle.title = metadata.dataset.title;
             document.getElementById('queue-count').textContent = metadata.dataset.count ? metadata.dataset.count+' · ' : '';
         }
         var rows = Array.from(playlist.querySelectorAll('.queue-row')), sameVideo = rows.filter(function (row) { return row.dataset.videoId === video_data.id; });
