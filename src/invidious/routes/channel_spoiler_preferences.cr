@@ -127,7 +127,7 @@ module Invidious::Routes::ChannelSpoilerPreferences
     rescue ex : ArgumentError
       return failure(env, 400, I18n.translate(locale, "overhaul_rule_invalid"))
     rescue
-      return failure(env, 503, I18n.translate(locale, "overhaul_channel_unconfirmed"), uncertain: true)
+      return failure(env, 503, I18n.translate(locale, "spoilers_save_unconfirmed"), uncertain: true)
     end
     env.redirect(action == "save" ? "#{PATH}?channel=#{id}&saved=1" : "#{PATH}?saved=1")
   end

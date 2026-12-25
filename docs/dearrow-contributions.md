@@ -12,14 +12,14 @@ Private identities use AES-256-CBC encryption with a fresh random IV and encrypt
 
 ## Account preferences
 
-An account receives a random private DeArrow ID on its first contribution. **Settings → DeArrow → Contribution identity** opens `/preferences/dearrow/identity` for importing an existing **private user ID**. Replacing a stored identity requires explicit confirmation; stale web imports cannot overwrite a newer native/web import. The private ID differs from a public user ID, display name or extension license key. The import field is never prefilled, and older blank submissions preserve the current identity. IDs are never included in ordinary preferences, exports, page configuration, cookies or response bodies. Importing an ID does not import vote history or change previously submitted votes.
+An account receives a random private DeArrow ID on its first contribution. The **Contribution identity** form in **Settings → DeArrow** (`/preferences?section=dearrow&field=private_id`) allows importing an existing **private user ID**. Replacing a stored identity requires explicit confirmation; stale web imports cannot overwrite a newer native/web import. The private ID differs from a public user ID, display name or extension license key. The import field is never prefilled, and older blank submissions preserve the current identity. IDs are never included in ordinary preferences, exports, page configuration, cookies or response bodies. Importing an ID does not import vote history or change previously submitted votes.
 
 ## Interfaces and behavior
 
 - Existing `GET /api/v1/dearrow/:id` still returns the trusted replacement title.
 - Signed-in `GET /api/v1/dearrow/:id/submissions` returns `{titles: [{title, original, votes, locked, UUID}]}` in upstream order, including untrusted proposals. This response is not cached by the browser.
 - Session-authenticated, CSRF-protected `POST /dearrow_submit` accepts URL-encoded `video_id`, `action` (`submit`, `upvote`, `downvote`) and `csrf_token`. The browser additionally sends its opaque `browser_profile`; older callers may omit it. A new title includes `title` (1–110 characters) and `confirmed=true`; votes identify an upstream `uuid` or `original=true`. The server resolves titles and identities, and returns `{ok:true}` or `{error:...}` with an appropriate status. Web forms are bounded to 8192 bytes.
-- `POST /dearrow_identity` accepts a private ID and CSRF token through the dedicated identity form; successful saves redirect to `/preferences/dearrow/identity`. The API never returns the ID.
+- `POST /dearrow_identity` accepts a private ID and CSRF token through the identity form. Successful saves redirect to the DeArrow settings section. The API never returns the ID.
 
 Mobivious uses the bearer-authenticated `/api/v1/auth/dearrow` endpoints documented
 in [the native API contract](mobile-api.md#native-dearrow-contributions). The web

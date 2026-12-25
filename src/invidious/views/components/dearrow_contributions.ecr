@@ -41,7 +41,7 @@
     </form>
     <p><a href="https://wiki.sponsor.ajay.app/w/DeArrow/Guidelines" target="_blank" rel="noopener noreferrer"><%= I18n.translate(locale, "dearrow_guidelines") %></a></p>
     <small><%= I18n.translate(locale, "dearrow_privacy") %></small>
-    <p><a class="button" href="/preferences/dearrow/identity"><%= Invidious::Frontend::Icons.render("lock") %><%= I18n.translate(locale, "overhaul_identity_heading") %></a></p>
+    <p><a class="button" href="/preferences?section=dearrow&amp;field=private_id"><%= Invidious::Frontend::Icons.render("lock") %><%= I18n.translate(locale, "overhaul_identity_heading") %></a></p>
     </div>
 </dialog>
 <template id="dearrow-vote-template"><button class="button" type="button"><%= Invidious::Frontend::Icons.render("thumbs-up") %><span></span></button></template>

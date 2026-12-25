@@ -5,7 +5,7 @@
     var config=JSON.parse(node.textContent), storage=window.InvidiousStorage, ui=window.InvidiousUI, key='channel_spoiler_settings', path='/preferences/spoilers/channels';
     if(!storage || !ui)return;root.dataset.editorReady='true';
     var life=new AbortController(), form=root.querySelector('.spoiler-channel-form'), list=root.querySelector('#spoiler-saved-channels'), status=root.querySelector('#spoiler-save-status'), search=root.querySelector('#spoiler-search');
-    var readback=root.querySelector('[data-mask-readback]'), fields=form?Array.from(form.querySelectorAll('input:not([type=hidden])')):[], id=form?form.elements.channel.value:null;
+    var fields=form?Array.from(form.querySelectorAll('input:not([type=hidden])')):[], id=form?form.elements.channel.value:null;
     var saved={}, original='', busy=false, uncertain=config.uncertain===true, failed=config.failed===true, active=true, disposed=false, epoch=0, request=null, outcome=null, warned=false, currentMessage=!!status.textContent.trim();
     function on(target,event,handler){if(target)target.addEventListener(event,handler,{signal:life.signal});}
     function stable(value){if(value && typeof value==='object')return Array.isArray(value)?'['+value.map(stable).join(',')+']':'{'+Object.keys(value).sort().map(function(k){return JSON.stringify(k)+':'+stable(value[k]);}).join(',')+'}';return JSON.stringify(value);}
@@ -20,9 +20,8 @@
     function update(){
         var changed=dirty(), blocked=busy||uncertain||disposed||config.stale;
         root.querySelectorAll('input,select,button,fieldset').forEach(function(control){control.disabled=disposed||config.stale||busy;});
-        if(form){form.querySelector('[value=save]').disabled=blocked||!changed;form.querySelector('[value=reset]').disabled=blocked;form.querySelector('[type=reset]').hidden=!changed&&!uncertain;}
+        if(form){form.querySelector('[value=save]').disabled=blocked||!changed;form.querySelector('[value=reset]').disabled=blocked;form.querySelector('[value=reset]').hidden=!saved[id];form.querySelector('[type=reset]').hidden=!changed&&!uncertain;}
         root.querySelectorAll('[data-mask-reset] button').forEach(function(button){button.disabled=blocked;});
-        readback.disabled=disposed||config.stale||busy;
         root.setAttribute('aria-busy',String(busy));
         if(disposed)message(config.words.profile,true);
         else if(busy)message(config.words.saving);
@@ -34,10 +33,18 @@
     }
     function apply(entry){if(!form)return;var data=values(entry);fields.forEach(function(f){if(f.type==='checkbox')f.checked=data[f.name]==='on';else f.value=data[f.name];f.removeAttribute('aria-invalid');f.setCustomValidity('');});}
     function render(){
-        var query=search.value.trim().toLocaleLowerCase(), ids=Object.keys(saved).sort(function(a,b){return saved[a].name.localeCompare(saved[b].name);});
+        var ids=Object.keys(saved).sort(function(a,b){return saved[a].name.localeCompare(saved[b].name);});
+        search.closest('.mask-list-search').hidden=!ids.length;
+        if(!ids.length)search.value='';
+        var query=search.value.trim().toLocaleLowerCase();
         var fragment=document.createDocumentFragment(), matches=0;
         ids.forEach(function(channelId){var entry=saved[channelId];if(query&&!(entry.name+' '+channelId).toLocaleLowerCase().includes(query))return;matches++;
             var row=document.getElementById('masking-row').content.firstElementChild.cloneNode(true), channel=row.querySelector('[data-mask-channel]'), edit=row.querySelector('[data-mask-edit]'), reset=row.querySelector('form');
+            var summary=[];
+            if(entry.hide_title)summary.push(config.words.title_hidden);
+            if(entry.hide_thumbnail)summary.push(config.words.thumbnail_hidden);
+            summary.push(entry.reveal_after_days===null?config.words.indefinite:entry.reveal_after_days===1?config.words.one_day:config.words.days.replace('{days}',entry.reveal_after_days));
+            row.querySelector('[data-mask-summary]').textContent=summary.join(' · ');
             row.dataset.channel=channelId;channel.href='/channel/'+channelId;channel.textContent=entry.name;edit.href=path+'?channel='+encodeURIComponent(channelId);reset.elements.channel.value=channelId;reset.elements.browser_profile.value=config.profile;fragment.append(row);
         });
         if(!matches){var empty=document.createElement('p');empty.setAttribute('role','status');empty.textContent=query?config.words.no_matches:config.words.empty;fragment.append(empty);}
@@ -86,17 +93,27 @@
         }catch(error){
             if(!alive()||token!==epoch||controller.signal.aborted)return;
             if(!dispatched||[400,401,403,404,405,409,413,415,422,429].includes(error.status)){uncertain=false;outcome=null;}
-            message(uncertain?config.words.unconfirmed:error.userMessage||(config.account?config.words.error:config.words.local),true);status.focus({preventScroll:true});
+            if(uncertain)await verify(token,controller);
+            else message(error.userMessage||(config.account?config.words.error:config.words.local),true);
+            if(alive())status.focus({preventScroll:true});
         }finally{if(alive()&&token===epoch){request=null;busy=false;update();}}
     }
-    async function check(){
-        if(!alive()||busy||config.stale)return;var token=++epoch,controller=new AbortController();request=controller;busy=true;update();
+    async function verify(token,controller){
+        message(config.words.verifying);
         try{
             var response=config.account?await ui.request(path+'?format=json',{signal:controller.signal}):null;if(!alive()||token!==epoch)return;
             var data=config.account?readServer(response).rules:storage.local.readStored(key);if(!data&&!config.account&&!Object.keys(saved).length)data={};if(!data)throw new Error(config.words.load);
             var pending=outcome, match=pending&&(pending.action==='reset'?!data[pending.id]:stable(values(data[pending.id]))===stable(pending.values));
-            uncertain=false;outcome=null;accept(data,match?pending:null);if(form&&stable(draft())===original)failed=false;message(match&&!dirty()?config.words.saved:dirty()?config.words.changed:config.words.saved);
-        }catch(error){if(alive()&&token===epoch&&!controller.signal.aborted)message(config.words.load,true);}
+            uncertain=false;outcome=null;accept(data,match?pending:null);if(form&&stable(draft())===original)failed=false;
+            if(dirty())message(pending&&!match?config.words.error:config.words.changed,!!pending&&!match);
+            else if(pending&&!match)message(config.words.error,true);
+            else message(config.words.saved);
+        }catch(error){if(alive()&&token===epoch&&!controller.signal.aborted)message(config.words.verification_failed,true);}
+    }
+    async function check(){
+        if(!uncertain||!alive()||busy||config.stale)return;
+        var token=++epoch,controller=new AbortController();request=controller;busy=true;update();
+        try{await verify(token,controller);}
         finally{if(alive()&&token===epoch){request=null;busy=false;update();}}
     }
     function dispose(){if(disposed)return;epoch++;if(request)request.abort();disposed=true;active=false;busy=false;life.abort();window.removeEventListener('beforeunload',warn);message(config.words.profile,true);update();}
@@ -108,9 +125,10 @@
     on(root,'submit',function(event){var target=event.target;if(target===form){event.preventDefault();write(id,event.submitter&&event.submitter.value==='reset'?'reset':'save');}else if(target.matches('[data-mask-reset]')){event.preventDefault();write(target.elements.channel.value,'reset');}});
     on(form,'input',function(){failed=false;fields.forEach(function(f){f.setCustomValidity('');f.removeAttribute('aria-invalid');});currentMessage=false;message('');update();});on(form,'change',function(){failed=false;currentMessage=false;message('');update();});
     on(form,'reset',function(event){event.preventDefault();if(!alive()||busy)return;apply(saved[id]);failed=false;currentMessage=false;message('');update();});
-    on(search,'input',render);on(readback,'click',check);
+    on(search,'input',render);on(window,'online',check);on(window,'focus',check);
+    on(document,'visibilitychange',function(){if(!document.hidden)check();});
     on(window,'pagehide',function(event){epoch++;if(request)request.abort();request=null;busy=false;active=false;if(!event.persisted)dispose();});
-    on(window,'pageshow',function(){active=!disposed;if(alive())update();else if(!disposed)dispose();});
+    on(window,'pageshow',function(){active=!disposed;if(alive()){update();check();}else if(!disposed)dispose();});
     on(window,'browserprofilechange',dispose);on(document,'iv:content-added',function(){if(!root.isConnected)dispose();});
-    render();var focus=new URL(location.href).searchParams.get('field'),target=focus==='channel'?document.getElementById('channel'):form&&form.elements[focus];if(target&&target.focus)target.focus({preventScroll:true});
+    render();check();var focus=new URL(location.href).searchParams.get('field'),target=focus==='channel'?document.getElementById('channel'):form&&form.elements[focus];if(target&&target.focus)target.focus({preventScroll:true});
 })();

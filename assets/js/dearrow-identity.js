@@ -108,5 +108,8 @@
     on(window, 'pageshow', function () { active = !disposed; if (alive()) update(); else if (!disposed) dispose(); });
     on(document, 'iv:content-added', function () { if (!root.isConnected) dispose(); });
     update();
-    if (new URL(location.href).searchParams.get('field') === 'private_id' && !draft.disabled) draft.focus({preventScroll: true});
+    if (new URL(location.href).searchParams.get('field') === 'private_id') {
+        if (!draft.disabled) draft.focus();
+        else root.scrollIntoView({block: 'start'});
+    }
 })();

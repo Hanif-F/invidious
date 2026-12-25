@@ -49,10 +49,20 @@ module Invidious::Routes::DeArrowContributions
   end
 
   IDENTITY_PATH = "/preferences/dearrow/identity"
+  SETTINGS_PATH = "/preferences?section=dearrow"
 
   private def self.identity_state(env, user : User, sid : String, stored = Database::DeArrowIdentities.snapshot(user.email, HMAC_KEY))
     {ready: DeArrow::IdentityCipher.ready?(CONFIG.dearrow_identity_key), configured: stored[:configured], revision: stored[:revision],
      profile: Invidious::BrowserProfiles.render_scope(env), csrf: Invidious::Helpers::Tokens.generate_response(sid, {"POST:dearrow_identity"}, HMAC_KEY)}
+  end
+
+  def self.editor_state(env, user : User, sid : String)
+    identity_state(env, user, sid)
+  rescue
+    locale = env.get("preferences").as(Preferences).locale
+    env.set "identity_unavailable", true
+    env.set "identity_error", I18n.translate(locale, "overhaul_identity_load") unless env.get?("identity_error")
+    {ready: false, configured: false, revision: "", profile: Invidious::BrowserProfiles.render_scope(env), csrf: Invidious::Helpers::Tokens.generate_response(sid, {"POST:dearrow_identity"}, HMAC_KEY)}
   end
 
   def self.identity_page(env)
@@ -68,20 +78,16 @@ module Invidious::Routes::DeArrowContributions
       end
       return env.redirect "/login?referer=%2Fpreferences%2Fdearrow%2Fidentity"
     end
-    identity_state = begin
-      identity_state(env, user, sid)
-    rescue
-      env.response.status_code = 503 if env.response.status_code < 400
-      env.set "identity_unavailable", true
-      env.set "identity_error", I18n.translate(locale, "overhaul_identity_load") unless env.get?("identity_error")
-      {ready: false, configured: false, revision: "", profile: Invidious::BrowserProfiles.render_scope(env), csrf: Invidious::Helpers::Tokens.generate_response(sid, {"POST:dearrow_identity"}, HMAC_KEY)}
-    end
     if env.params.query["format"]? == "json"
+      identity_state = editor_state(env, user, sid)
       env.response.content_type = "application/json"
-      return {error: I18n.translate(locale, "overhaul_identity_load")}.to_json if env.get?("identity_unavailable")
+      if env.get?("identity_unavailable")
+        env.response.status_code = 503 if env.response.status_code < 400
+        return {error: I18n.translate(locale, "overhaul_identity_load")}.to_json
+      end
       return identity_state.to_json
     end
-    templated "user/dearrow_identity"
+    PreferencesRoute.show_section(env, "dearrow")
   end
 
   private def self.identity_failure(env, code : Int32, message : String, uncertain = false)
@@ -118,7 +124,7 @@ module Invidious::Routes::DeArrowContributions
       env.response.content_type = "application/json"
       return {imported: !id.strip.empty?, state: identity_state(env, user, env.get("sid").as(String), committed || Database::DeArrowIdentities.snapshot(user.email, HMAC_KEY))}.to_json
     end
-    env.redirect "#{IDENTITY_PATH}?saved=1"
+    env.redirect "#{SETTINGS_PATH}&identity_saved=1#dearrow-identity-editor"
   rescue ex : Database::DeArrowIdentities::StaleIdentity
     identity_failure(env, 409, I18n.translate(env.get("preferences").as(Preferences).locale, "overhaul_identity_changed"))
   rescue ex : DeArrow::ContributionError

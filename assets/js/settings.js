@@ -180,6 +180,8 @@
     root.addEventListener('click', function (event) {
         var link = event.target.closest('a[data-settings-category]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        // The account identity editor has its own form and document lifetime.
+        if (document.getElementById('dearrow-identity-editor')) return;
         event.preventDefault(); category(link.dataset.settingsCategory,link.dataset.settingsField);
     }, {signal:lifecycle.signal});
     current = register(document.querySelector('[data-settings-panel]'), config);

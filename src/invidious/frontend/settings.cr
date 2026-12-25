@@ -111,9 +111,9 @@ module Invidious::Frontend::Settings
       "preferences-administration"   => "/admin/settings",
       "preferences-ai-filter"        => "/preferences?section=ai-filter",
       "preferences-channel-spoilers" => "/preferences/spoilers/channels",
-      "dearrow-private-id"           => "/preferences/dearrow/identity?field=private_id",
-      "dearrow-identity-hint"        => "/preferences/dearrow/identity?field=private_id",
-      "dearrow-identity-form"        => "/preferences/dearrow/identity?field=private_id",
+      "dearrow-private-id"           => "/preferences?section=dearrow&field=private_id",
+      "dearrow-identity-hint"        => "/preferences?section=dearrow&field=private_id",
+      "dearrow-identity-form"        => "/preferences?section=dearrow&field=private_id",
       "ui_density"                   => "/preferences?section=appearance&retired=layout",
       "thin_mode"                    => "/preferences?section=appearance&retired=layout",
       "player_style"                 => "/preferences?section=playback&retired=player",
@@ -255,7 +255,8 @@ module Invidious::Frontend::Settings
     locale = env.get("preferences").as(Preferences).locale
     entries = CATEGORIES.reject { |id, _| id == "library" && !env.get?("user") }.flat_map do |id, entry|
       Invidious::WebPreferences::SECTIONS[id].map do |field|
-        {section: id, category: I18n.translate(locale, entry[0]), field: field, label: label(locale, field), navigation: "category", url: ""}
+        document = id == "dearrow" && !!env.get?("user")
+        {section: id, category: I18n.translate(locale, entry[0]), field: field, label: label(locale, field), navigation: document ? "document" : "category", url: document ? "/preferences?section=dearrow" : ""}
       end
     end
     chat_fields = {"chat_show_timestamps" => "ui_chat_show_timestamps", "chat_hide_user_ids" => "ui_chat_hide_user_ids", "chat_font_scale" => "ui_chat_font_size", "chat_width_px" => "ui_chat_size", "chat_user_blacklist" => "ui_chat_user_blacklist", "chat_word_blacklist" => "ui_chat_word_blacklist"}
@@ -268,21 +269,21 @@ module Invidious::Frontend::Settings
     block_entries = env.get?("user") ? block_fields.map do |field, key|
       {section: "blocked-channels", category: I18n.translate(locale, "Blocked channels"), field: field, label: I18n.translate(locale, key), navigation: "document", url: "/blocked_channels"}
     end : [] of NamedTuple(section: String, category: String, field: String, label: String, navigation: String, url: String)
-    identity_entries = env.get?("user") ? [{section: "dearrow-identity", category: "DeArrow", field: "private_id", label: I18n.translate(locale, "overhaul_identity_heading"), navigation: "document", url: "/preferences/dearrow/identity"}] : [] of NamedTuple(section: String, category: String, field: String, label: String, navigation: String, url: String)
+    identity_entries = env.get?("user") ? [{section: "dearrow", category: "DeArrow", field: "private_id", label: I18n.translate(locale, "overhaul_identity_heading"), navigation: "document", url: "/preferences?section=dearrow"}] : [] of NamedTuple(section: String, category: String, field: String, label: String, navigation: String, url: String)
     admin_entries = env.get?("user") && Invidious::Authentication.admin?(env.get("user").as(Invidious::User)) ? [{section: "admin", category: I18n.translate(locale, "settings_admin"), field: "login_required", label: I18n.translate(locale, "admin_instance_settings"), navigation: "document", url: "/admin/settings"}] : [] of NamedTuple(section: String, category: String, field: String, label: String, navigation: String, url: String)
     all_entries = entries + channel_entries + mask_entries + block_entries + identity_entries + admin_entries + chat_fields.map do |field, key|
       {section: "chat", category: I18n.translate(locale, "ui_chat_replay"), field: field, label: I18n.translate(locale, key), navigation: "document", url: ""}
     end
     all_entries.map do |entry|
       field = entry[:field]
-      description = if entry[:navigation] == "category"
+      description = if CATEGORIES.has_key?(entry[:section]) && field != "private_id"
                       hint(locale, field) || ""
                     else
                       key = case entry[:section]
                             when "chat"                  then env.get?("user") ? "overhaul_chat_storage_account" : "overhaul_chat_storage_guest"
                             when "channel-masking"       then "spoilers_hint"
                             when "sponsorblock-channels" then "sb_description"
-                            when "dearrow-identity"      then "dearrow_identity_hint"
+                            when "dearrow"               then "dearrow_identity_hint"
                             when "admin"                 then "ui_administration_hint"
                             end
                       key ? I18n.translate(locale, key) : ""

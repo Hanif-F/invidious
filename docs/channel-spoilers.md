@@ -54,7 +54,8 @@ Explicit reveals remain local to each displayed occurrence. Empty rules install
 no masking observers/scans and trigger no publication-date cache reads. Account
 pages without channel rules omit masking-only assets and metadata. Guest pages
 retain the controller so initial browser-local rules can apply. Editors preserve
-their drafts until an explicit save, saved-settings check, or refresh.
+their drafts until an explicit save, discard, or refresh. If a save cannot be
+confirmed, the editor reads the saved rules automatically before allowing further changes.
 
 Date fallback reads only missing publication dates in a batch. Account lookups
 include matching channels only; guest lookups use the optional browser marker

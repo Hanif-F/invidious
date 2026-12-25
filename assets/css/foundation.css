@@ -24,6 +24,9 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-padding-top:84px}
+/* Chromium scrolls a focused caret into the root's padded area, even when
+   the search field is already visible in the sticky header. */
+html:has(.header-search input:focus){scroll-padding-top:0}
 body{margin:0;background:var(--page);color:var(--text);font:400 16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 button,input,select,textarea{font:inherit}
 a{color:inherit;text-decoration:none}
@@ -481,6 +484,31 @@ p,label,small,.media-meta{overflow-wrap:anywhere}
 
 .channel-rule-identity{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0;overflow-wrap:anywhere}.channel-rule-identity code{font-size:12px;overflow-wrap:anywhere}#blocked-channel-manager .channel-rule-row form{flex:none}.channel-list-search{margin-block:16px}.channel-list-search>label{display:block;margin-block-end:8px}#blocked-status{overflow-wrap:anywhere}#blocked-status[role=alert]{color:var(--danger)}#blocked-channel-manager [data-block-pending]{overflow-wrap:anywhere}
 .identity-form{max-width:680px;margin-block:24px}.identity-form>label{display:block;margin-block-end:8px}.identity-form>input[type=password]{width:100%;max-width:520px}.identity-form .identity-confirm{display:flex;align-items:start;gap:12px;margin-block:20px}.identity-confirm input{flex:none;margin-block-start:4px}#identity-status{overflow-wrap:anywhere}#identity-status[role=alert]{color:var(--danger)}
+.dearrow-identity-section{margin-block:var(--s8) var(--s6);padding-block-start:var(--s6);border-block-start:1px solid var(--separator)}
+.dearrow-identity-section>p{font-size:14px;color:var(--muted)}
+#identity-status:empty{margin:0}
+.dearrow-attribution{margin-block-start:var(--s6)}
+.channel-mask-panel{border:1px solid var(--separator);border-radius:var(--panel-radius);padding:var(--s4);margin-block:var(--s4);min-inline-size:0}
+.channel-mask-panel h3{margin-block-end:var(--s3)}
+.channel-mask-panel .channel-lookup{margin:0}
+.mask-selected-channel{display:block;font-weight:600;color:var(--accent);margin-block-end:var(--s3);text-align:match-parent}
+.mask-check{display:flex;align-items:center;gap:var(--s3);min-block-size:44px;cursor:pointer}
+.mask-check input{flex:none;margin:0}
+.mask-reveal{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap;margin-block-start:var(--s3);padding-block-start:var(--s4);border-block-start:1px solid var(--separator)}
+.mask-reveal input{width:112px}
+#spoiler-days-hint{margin-block:var(--s2) 0}
+#channel-spoilers .settings-actions{margin-block-start:var(--s4)}
+.mask-remove-rule{margin-inline-start:auto}
+.mask-list-search input{width:100%}
+.mask-rule-summary{margin:0}
+#spoiler-saved-channels .channel-rule-identity>a{text-align:match-parent}
+#spoiler-saved-channels [data-mask-reset] .button{color:var(--danger)}
+#spoiler-saved-channels .channel-rule-row:last-child{border-block-end:0;padding-block-end:0}
+#spoiler-saved-channels>.channel-rule-row:only-child{padding-block-start:var(--s3)}
+#spoiler-saved-channels>p{margin-block:var(--s3) 0;color:var(--muted);font-size:14px}
+#spoiler-save-status:empty{margin:0}
+#spoiler-save-status[role=alert]{color:var(--danger)}
+@media (width < 480px){.channel-mask-panel .channel-lookup .toolbar{display:grid;grid-template-columns:minmax(0,1fr)}.channel-mask-panel .channel-lookup input{width:100%}}
 
 /* Account forms retain ordinary navigation and never expose session credentials. */
 .auth-page{max-width:520px}.account-form{max-width:560px}.account-section{margin-block:32px;padding-block-start:24px;border-block-start:1px solid var(--separator)}
@@ -518,7 +546,7 @@ p,label,small,.media-meta{overflow-wrap:anywhere}
     --viewport-block: 100vh;
     --viewport-block: 100dvh;
   }
-  html {
+  html, html:has(.header-search input:focus) {
     scroll-padding-block: calc(var(--phone-top) + var(--s2)) var(--s3);
     scroll-padding-left: var(--safe-left);
     scroll-padding-right: var(--safe-right);
