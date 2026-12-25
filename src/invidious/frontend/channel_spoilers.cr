@@ -1,4 +1,5 @@
 require "../channel_spoilers"
+require "./video_title"
 
 add_context_storage_type(Hash(String, Time?))
 add_context_storage_type(Time)
@@ -135,11 +136,12 @@ module Invidious::Frontend::ChannelSpoilers
     original = Invidious::OriginalTitles.title(env, id, original) unless custom
     base = %( dir="auto"#{dearrow ? " data-dearrow-id=\"#{HTML.escape(id)}\"" : ""}#{watch ? " data-dearrow-watch" : ""})
     escaped_original = HTML.escape(original)
-    return %(<#{tag}#{base} title="#{escaped_original}">#{escaped_original}</#{tag}>) unless applies?(env, ucid, :title)
+    content = watch && tag == "h1" && !custom ? Invidious::Frontend::VideoTitle.to_html(original) : escaped_original
+    return %(<#{tag}#{base} title="#{escaped_original}">#{content}</#{tag}>) unless applies?(env, ucid, :title)
     date = publication(env, id, published)
     hidden = hidden?(env, ucid, date, :title)
     text = hidden ? HTML.escape(label(env, :title, date.nil?)) : escaped_original
-    %(<#{tag}#{base}#{attributes(env, id, ucid, date, :title)} data-spoiler-original="#{escaped_original}" title="#{text}">#{text}</#{tag}>)
+    %(<#{tag}#{base}#{attributes(env, id, ucid, date, :title)} data-spoiler-original="#{escaped_original}" title="#{text}">#{hidden ? text : content}</#{tag}>)
   end
 
   def thumbnail(env, id : String, ucid : String, published : Time?, normal : String, url = "/vi/#{id}/mqdefault.jpg") : String

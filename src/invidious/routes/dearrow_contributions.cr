@@ -87,7 +87,9 @@ module Invidious::Routes::DeArrowContributions
       end
       return identity_state.to_json
     end
-    PreferencesRoute.show_section(env, "dearrow")
+    page = PreferencesRoute.show_section(env, "dearrow")
+    env.response.status_code = 503 if env.get?("identity_unavailable") && env.response.status_code < 400
+    page
   end
 
   private def self.identity_failure(env, code : Int32, message : String, uncertain = false)

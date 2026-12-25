@@ -44,10 +44,13 @@
 <% end %>
 <% end %>
 
-<%- if items.empty? -%>
+<%- if query.requires_age_verification? || items.empty? -%>
 <div class="media-rows" data-browse-items></div>
 <div class="h-box no-results-error" data-browse-empty>
     <div>
+        <% if query.requires_age_verification? %>
+        <%= I18n.translate(locale, "search_message_requires_age_verification") %>
+        <% else %>
         <% if env.get?("ai_filtered_results") == true %><%= rendered "components/ai-filter-empty" %><% end %>
         <% if blocked_results %>
         <p><%= I18n.translate(locale, "Blocked channels hid these results") %></p>
@@ -62,6 +65,7 @@
         <%= I18n.translate(locale, "search_message_no_results") %><br/><br/>
         <%= I18n.translate(locale, "search_message_change_filters_or_query") %><br/><br/>
         <%= I18n.translate(locale, "search_message_use_another_instance", redirect_url) %>
+        <% end %>
     </div>
 </div>
     <%= page_nav_html %>

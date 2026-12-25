@@ -2,6 +2,8 @@
 # synthetic; no PostgreSQL, real accounts, YouTube or application startup is used.
 require "kemal"
 require "xml"
+require "../src/invidious/exceptions"
+require "../src/invidious/helpers/errors"
 require "../src/invidious/helpers/webvtt"
 require "../src/invidious/videos/caption"
 
@@ -41,15 +43,6 @@ end
 CONFIG         = CaptionFixtureConfig.new
 COMPANION_POOL = CaptionFixturePool.new
 YT_POOL        = CaptionFixturePool.new
-
-class NotFoundException < Exception; end
-
-class InvalidVideoID < Exception; end
-
-macro error_json(status, message)
-  env.response.status_code = {{status}}
-  {"error" => {{message}}.to_s}.to_json
-end
 
 macro haltf(env, status)
   {{env}}.response.status_code = {{status}}

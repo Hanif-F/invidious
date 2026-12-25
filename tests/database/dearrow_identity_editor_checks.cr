@@ -79,8 +79,10 @@ def check_identity_editor_routes
   # Older web callers and native import/status remain compatible, without new metadata fields.
   legacy = body.reject { |field, _| {"identity_editor", "revision", "browser_profile", "confirm_replace"}.includes?(field) }
   legacy["private_id"] = ""
+  before_blank = store.identity(owner, CONFIG.dearrow_identity_key)
   old = security_request("POST", "/dearrow_identity", sid: sid, body: URI::Params.encode(legacy), content_type: "application/x-www-form-urlencoded")
-  check(old.response.status_code == 302 && old.response.headers["Location"] == "#{path}?saved=1", "Legacy blank identity import changed response contract")
+  check(old.response.status_code == 302 && old.response.headers["Location"] == "/preferences?section=dearrow&identity_saved=1#dearrow-identity-editor", "Blank identity import did not return to DeArrow settings")
+  check(store.identity(owner, CONFIG.dearrow_identity_key) == before_blank, "Blank identity import replaced the stored identity")
   native = security_request("GET", "/api/v1/auth/dearrow/identity", sid: sid)
   check(JSON.parse(native.get("test_result").as(String)).as_h.keys.sort == %w(configured ready), "Native identity status wire changed")
   check(Invidious::Database::Users.preference_json(owner) == prefs && PG_DB.query_one("SELECT ciphertext FROM dearrow_identities WHERE email=$1", other, as: String) == other_cipher, "Identity editor changed preferences or another account")

@@ -193,7 +193,12 @@ for (const engine of engines) {
 }
 
 before(async () => {
-    for (const engine of engines) browsers[engine] = await playwright[engine].launch({ headless: true });
+    for (const engine of engines) {
+        // Firefox's temporary fullscreen banner intercepts clicks on the timestamps close button.
+        const options = { headless: true };
+        if (engine === 'firefox') options.firefoxUserPrefs = { 'full-screen-api.warning.timeout': 0 };
+        browsers[engine] = await playwright[engine].launch(options);
+    }
 });
 after(async () => { for (const browser of Object.values(browsers)) await browser.close(); });
 afterEach(async () => { await Promise.all(Array.from(openContexts, context => context.close())); });
