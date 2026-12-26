@@ -61,6 +61,16 @@
             if (!vhs && source.src) { try { id = new URL(source.src, location.href).searchParams.get('itag'); } catch (_) {} }
             if (media) id = attrs.NAME || (media.id && String(media.id));
             var format = (player_data.stats_formats || []).find(function (f) { return id != null && String(f.itag) === String(id); }) || {};
+            var shakaMetrics = player.shaka && player.shaka.metrics();
+            var mode = player.shaka ? (video_data.params.listen ? 'SABR audio-only' : 'SABR') :
+                video_data.params.listen ? 'audio-only' : /dash/i.test(source.type || '') ? 'DASH' : /mpegurl/i.test(source.type || '') ? 'HLS' : 'progressive';
+            if (shakaMetrics && shakaMetrics.stats) {
+                var variant = shakaMetrics.track, measurements = shakaMetrics.stats;
+                attrs = {CODECS: variant.codecs || measurements.currentCodecs, 'FRAME-RATE': variant.frameRate,
+                    BANDWIDTH: variant.bandwidth || measurements.streamBandwidth};
+                source = {label: variant.height ? variant.height + 'p' : variant.label};
+                stats = Object.assign({mediaBytesTransferred: measurements.bytesDownloaded, bandwidth: measurements.estimatedBandwidth}, player.shaka.requests);
+            }
             var time = player.currentTime(), quality;
             try { quality = video && video.getVideoPlaybackQuality && video.getVideoPlaybackQuality(); } catch (_) {}
             var data = {}, reasons = {};
@@ -70,7 +80,7 @@
             }
             var ready = video && video.readyState > 0;
             set('resolution', video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : null, !ready);
-            set('identity', video_data.id + ' / ' + (video_data.params.listen ? 'audio-only' : /dash/i.test(source.type || '') ? 'DASH' : /mpegurl/i.test(source.type || '') ? 'HLS' : 'progressive'));
+            set('identity', video_data.id + ' / ' + mode);
             set('viewport', Math.round(root.clientWidth) + ' × ' + Math.round(root.clientHeight) + ' / ' + window.devicePixelRatio);
             set('quality', vhs ? (attrs.RESOLUTION ? attrs.RESOLUTION.width + ' × ' + attrs.RESOLUTION.height : format.height ? format.height + 'p' : null) : source.label || null, !ready);
             // Only use active playlist or exactly matched format metadata.
@@ -80,7 +90,7 @@
             set('bitrate', number(format.bitrate || attrs.BANDWIDTH), !ready);
             set('frames', quality ? quality.droppedVideoFrames + ' / ' + quality.totalVideoFrames + ' (' + (quality.totalVideoFrames ? number(100 * quality.droppedVideoFrames / quality.totalVideoFrames) : 0) + '%)' : null);
             set('buffer', ready ? number(rangesAhead(player.buffered(), time)) : null, !ready);
-            set('bandwidth', stats && stats.mediaBytesTransferred > 0 && stats.mediaTransferDuration > 0 ? number(stats.bandwidth / 1000000) : null, !!stats);
+            set('bandwidth', stats && (shakaMetrics || (stats.mediaBytesTransferred > 0 && stats.mediaTransferDuration > 0)) ? number(stats.bandwidth / 1000000) : null, !!stats);
             set('bytes', stats ? number(stats.mediaBytesTransferred) : null);
             set('requests', stats ? [stats.mediaRequests, stats.mediaRequestsErrored, stats.mediaRequestsTimedout, stats.mediaRequestsAborted].map(function (n) { return finite(n) ? n : '—'; }).join(' / ') : null);
             var error = player.error();
@@ -88,8 +98,8 @@
             set('stalls', stalls + ' / ' + number((stallTime + (stalled === null ? 0 : performance.now() - stalled)) / 1000));
             var seekable = player.seekable();
             set('live', video_data.live_now && seekable.length ? number(Math.max(0, seekable.end(seekable.length - 1) - time)) : null);
-            return {version: 1, videoId: video_data.id, playerVersion: videojs.VERSION,
-                mode: video_data.params.listen ? 'audio-only' : /dash/i.test(source.type || '') ? 'DASH' : /mpegurl/i.test(source.type || '') ? 'HLS' : 'progressive',
+            return {version: 1, videoId: video_data.id, playerVersion: (shakaMetrics && shakaMetrics.version) || videojs.VERSION,
+                mode: mode,
                 observationSeconds: number(observed / 1000), metrics: data, availabilityReasons: reasons};
         }
         function graph(key) {

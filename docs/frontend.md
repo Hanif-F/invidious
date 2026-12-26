@@ -23,6 +23,7 @@ Keep escaping/context correct when adding titles, descriptions, identities or JS
 | `browse.js`, `library.js` | Server-rendered Load more, GET restoration, explicit search filters, selection/batch actions and owned-playlist reordering |
 | `player-dock.js` | Desktop watch-page docking of the existing player without replacing its media element |
 | `themes.js`, `timezone.js` | Color-mode updates/CSRF POST and supported timezone detection |
+| `player-shaka.js` | Adapts Shaka streaming to the shared controls, media element and settings |
 | `player.js` | Video.js initialization, playback/resume, volume, keyboard shortcuts and lifecycle sync |
 | `player-ui.js`, `player-settings.js`, `player-mobile.js` | Profile-scoped Watch layout, fine-pointer Settings hierarchy, coarse-pointer settings and touch gestures |
 | `player-stream-menu.js` | Audio/quality/codec menus, metadata selection and summaries |

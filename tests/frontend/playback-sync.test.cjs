@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../../assets/js/player.js'), 'utf8');
 const start = source.lastIndexOf('\nif (', source.indexOf('    const rememberedTime ='));
-const end = source.indexOf('\nif (video_data.params.autoplay)', start);
+const end = source.indexOf('\nif (!player_data.use_sabr && video_data.params.autoplay)', start);
 assert.notEqual(start, -1, "Resume implementation must be included in this harness");
 function session({saved = 492, clip = false, save = true, sync = true, skip = false, completion = false,
     scope = 'account', duration = 2000, live = false, boundary = -1, timestamp = ''} = {}) {

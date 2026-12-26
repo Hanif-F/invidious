@@ -2,7 +2,15 @@
 
 [Documentation index](README.md)
 
-`/watch?v=<video-id>` renders video metadata and a Video.js player. Invidious Companion supplies video extraction/playback information; configuring the web process and PostgreSQL alone is insufficient for working video playback. Media delivery also depends on upstream availability, browser decoding, selected formats and proxy settings.
+Watch and embed pages use the same Video.js controls for both playback engines. Classic playback uses Video.js sources supplied by Invidious Companion. Select **SABR** in **Preferences → Playback** or add `quality=sabr` to a watch or embed URL to use Shaka Player.
+
+## SABR and Companion
+
+The SABR player obtains its own player response in the browser. Requests go through the instance's `/proxy` route. Shaka uses SABR for on-demand video, can fall back to a DASH manifest and plays live manifests through the same proxy. This requires JavaScript. Disabling DASH in `disable_proxy` also disables SABR.
+
+Keep Companion configured for classic playback, downloads and server-side stream data. When Companion returns no streams, Invidious can render Shaka in place and try Companion again on reload. With no Companion configured, the server uses `/next` for metadata and redirects playable videos without streams to `quality=sabr`. Browser playback cannot supply the server's raw stream URLs.
+
+The [Shaka adapter](../assets/js/player-shaka.js) passes the existing media element to upstream's loader and maps track choices, captions, previews, diagnostics and refresh to the shared controls. The shared player owns shortcuts, saved progress, clips and volume. Keep these integrations outside the SABR manifest parser, segment handlers and proxy when updating upstream. The [browser tests](../tests/frontend/shaka.test.cjs) use generated local media and synthetic YouTube responses.
 
 ## Streams and controls
 
@@ -12,7 +20,7 @@ Quality menus include resolution, FPS, codec and bitrate where known. Codec pref
 
 Audio menus retain track identity/language and distinguish original/DRC or Stable Volume variants. An itag alone may not uniquely identify an audio track. Missing metadata should not be invented as a language/bitrate/codec guarantee. Physical decoding and browser fullscreen behavior require device checks beyond synthetic fixture tests.
 
-The Preferred audio track setting selects Original Audio, Original Audio (Stable Volume), or a language, including regional variants. It applies to DASH and audio-only playback on watch/embed pages. Missing choices fall back to regular original audio; a general language can match regional tracks, while a specific variant must match exactly. Manual audio choices override the saved preference for the current video and survive buffer refreshes. Audio-only quality changes retain the selected language and processing variant. `/latest_version` accepts optional `audio_track` (the complete upstream track ID, or empty for legacy audio) and `is_drc=true|false` selectors alongside `itag`; these resolve against server metadata before Companion delegation. A vanished variant falls back to original audio. Requests without these selectors retain existing behavior.
+The Preferred audio track setting selects Original Audio, Original Audio (Stable Volume), or a language, including regional variants. It applies to DASH, SABR and audio-only playback on watch/embed pages. Missing choices fall back to regular original audio; a general language can match regional tracks, while a specific variant must match exactly. Manual audio choices override the saved preference for the current video and survive buffer refreshes. Audio-only quality changes retain the selected language and processing variant. `/latest_version` accepts optional `audio_track` (the complete upstream track ID, or empty for legacy audio) and `is_drc=true|false` selectors alongside `itag`; these resolve against server metadata before Companion delegation. A vanished variant falls back to original audio. Requests without these selectors retain existing behavior.
 
 With a fine pointer, player volume persists per browser profile, independently from account preference JSON. It defaults to 100%, and mute resets between visits. Coarse-pointer players use website volume 100% and device volume controls. Guest speed changes update guest preferences. Account speed uses a CSRF-protected sparse PATCH. Current persistence uses browser profile storage.
 
@@ -49,7 +57,9 @@ picture-in-picture, audio-only playback and clip preview suspend docking.
 | `autoplay`, `preload`, `loop` | Start/loading/repeat behavior |
 | `continue`, `continue_autoplay` | Next-video continuation and autoplay policy |
 | `listen`, `local` | Audio-only and instance proxy preference |
-| `quality`, `quality_dash`, `video_codec` | Stream/quality/codec choices |
+| `quality`, `quality_dash`, `video_codec` | Playback mode, DASH resolution and DASH codec |
+| `quality_sabr` | Preferred SABR codec, one of `vp9`, `av1` or `h264` |
+| `quality_sabr_resolution` | `auto`, `best`, `worst` or a listed resolution such as `720p` |
 | `preferred_audio` | Initial audio choice: `original`, `original_stable`, or a supported language tag |
 | `speed` | Playback rate, optionally suffixed `x` |
 | `subtitles` | Comma-separated preferred caption languages |

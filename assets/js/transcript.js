@@ -83,7 +83,9 @@
             }
             status.textContent = labels.loading; container.setAttribute('aria-busy','true');
             try {
-                var data = await ui.request('/api/v1/transcripts/'+encodeURIComponent(video.id)+'?label='+encodeURIComponent(selected),{signal:controller.signal});
+                var option = language.selectedOptions[0];
+                var query = option && option.dataset.lang ? 'lang='+encodeURIComponent(option.dataset.lang)+(option.dataset.auto === 'true' ? '&autogen' : '') : 'label='+encodeURIComponent(selected);
+                var data = await ui.request('/api/v1/transcripts/'+encodeURIComponent(video.id)+'?'+query,{signal:controller.signal});
                 if (!alive() || !visible || token !== generation || controller.signal.aborted || language.value !== selected) return;
                 current = normalize(data); cache.set(selected,current);
                 while (cache.size > 5) cache.delete(cache.keys().next().value);

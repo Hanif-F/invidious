@@ -22,6 +22,16 @@ require "../src/invidious/jsonify/api_v1/video_metadata"
 require "../src/invidious/routes/api/v1/videos"
 
 alias IV = Invidious
+
+class Config
+  NO_PLAYER_BACKEND_MESSAGE = "Unavailable"
+
+  def player_backend?
+    true
+  end
+end
+
+CONFIG = Config.new
 HOST_URL = "https://invidious.test"
 LOGGER   = Invidious::LogHandler.new(STDOUT, LogLevel::Error, use_color: false)
 

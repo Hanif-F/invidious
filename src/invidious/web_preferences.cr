@@ -2,6 +2,7 @@ require "json"
 require "uri"
 require "./native_preferences"
 require "./history"
+require "./videos/sabr_preferences"
 
 # Ownership and validation for category-scoped browser saves. Persistence belongs
 # to the route transaction: never serialize a whole Preferences object over the
@@ -11,7 +12,7 @@ module Invidious::WebPreferences
     "appearance"        => %w(dark_mode show_nick),
     "language"          => %w(locale region timezone),
     "browsing"          => %w(default_home feed_menu show_member_videos show_original_title search_privacy automatic_instance_redirect),
-    "playback"          => %w(preload autoplay continue continue_autoplay video_loop listen local quality quality_dash video_codec preferred_audio speed seek_seconds vr_mode annotations annotations_subscribed),
+    "playback"          => %w(preload autoplay continue continue_autoplay video_loop listen local quality quality_dash quality_sabr quality_sabr_resolution video_codec preferred_audio speed seek_seconds vr_mode annotations annotations_subscribed),
     "captions-comments" => %w(captions comments related_videos extend_desc),
     "library"           => %w(watch_history save_player_pos max_results sort latest_only unseen_only notifications_only default_playlist),
     "sponsorblock"      => %w(sponsorblock_enabled sponsorblock_modes sponsorblock_colors),
@@ -110,8 +111,12 @@ module Invidious::WebPreferences
       raise InvalidField.new(field) unless value.raw.nil? || Invidious::History.timezone(value.as_s)
     when "region"
       raise InvalidField.new(field) unless value.raw.nil? || value.as_s.matches?(/\A[A-Z]{2}\z/)
+    when "quality_sabr"
+      raise InvalidField.new(field) unless Invidious::Videos::SABR_CODECS.includes?(value.as_s)
+    when "quality_sabr_resolution"
+      raise InvalidField.new(field) unless Invidious::Videos::SABR_RESOLUTIONS.includes?(value.as_s)
     when "quality"
-      raise InvalidField.new(field) unless %w(dash medium small).includes?(value.as_s)
+      raise InvalidField.new(field) unless %w(dash sabr medium small).includes?(value.as_s)
     else
       Invidious::NativePreferences.validate_patch({field => value})
     end

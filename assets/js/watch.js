@@ -12,6 +12,14 @@ function playback_url(url, advancing) {
         if (video_data.params[key] !== video_data.preferences[key])
             target.searchParams.set(key, video_data.params[key]);
     });
+    // A temporary Companion failure also sets params.quality to SABR.
+    // Only propagate explicit URL choices when advancing the queue.
+    if (video_data.params.quality === 'sabr') {
+        var overrides = new URLSearchParams(location.search);
+        ['quality', 'quality_sabr', 'quality_sabr_resolution'].forEach(function (key) {
+            if (key === 'quality' ? overrides.get(key) === 'sabr' : overrides.has(key)) target.searchParams.set(key, video_data.params[key]);
+        });
+    }
     if (advancing && (video_data.params.autoplay || video_data.params.continue_autoplay))
         target.searchParams.set('autoplay', '1');
     return target.pathname + target.search;
@@ -356,7 +364,7 @@ if (transcript_panel) {
         transcriptToggle.addEventListener('click', function () {
             setOpen(transcript_panel.hidden, menu.querySelector('summary'));
         }, {signal:life.signal});
-        shortcut.hidden = false;
+        shortcut.hidden = transcriptToggle.hidden;
         shortcut.addEventListener('click', function () { setOpen(true, shortcut); }, {signal:life.signal});
         document.getElementById('transcript-close').addEventListener('click', function () {
             setOpen(false);

@@ -59,3 +59,24 @@ def check_codec_preferences
   end
   puts "Codec preference persistence and URL/default resolution checks passed"
 end
+
+def check_sabr_preferences
+  stored = JSON.parse(%({"video_codec":"h264","quality_dash":"360p"})).as_h
+  form = URI::Params.parse("quality=sabr&quality_sabr=av1&quality_sabr_resolution=720p")
+  saved = Invidious::WebPreferences.apply("playback", form, stored, ["en-US"])
+  prefs = Preferences.from_json(saved.to_json)
+  params = Invidious::Videos.process_video_params(URI::Params.new, prefs)
+  raise "Lost SABR settings" unless {params.quality, params.quality_sabr, params.quality_sabr_resolution} == {"sabr", "av1", "720p"}
+  raise "Changed classic settings" unless {params.video_codec, params.quality_dash} == {"h264", "360p"}
+  invalid = URI::Params.parse("quality_sabr=invalid&quality_sabr_resolution=999p")
+  params = Invidious::Videos.process_video_params(invalid, prefs)
+  raise "Invalid SABR query accepted" unless {params.quality_sabr, params.quality_sabr_resolution} == {"vp9", "auto"}
+  invalid.each do |key, value|
+    begin
+      Invidious::WebPreferences.apply("playback", URI::Params.parse("#{key}=#{value}"), saved, ["en-US"])
+      raise "Invalid SABR setting accepted"
+    rescue ex : Invidious::WebPreferences::InvalidField
+      raise ex unless ex.field == key
+    end
+  end
+end

@@ -140,6 +140,7 @@ module Invidious::Helpers
           end
 
           video = get_video(video_id)
+          next if video.error_only?
           video.published = Time.unix(published)
           response = JSON.parse(Invidious::OriginalTitles.notification(env, video.to_json(locale, nil)))
 

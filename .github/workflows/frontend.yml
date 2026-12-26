@@ -44,7 +44,9 @@ jobs:
       - name: Install Crystal dependencies
         run: shards install --skip-postinstall --skip-executables
       - name: Fetch pinned player assets
-        run: crystal scripts/fetch-player-dependencies.cr
+        run: |
+          crystal scripts/fetch-player-dependencies.cr
+          crystal scripts/fetch-sabr-dependencies.cr
       - name: Render production templates with fixture data
         run: |
           crystal run tests/frontend/render_fixtures.cr

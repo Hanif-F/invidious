@@ -139,7 +139,8 @@
   supplied_avatars = {} of String => String
   supplied_avatars[video.ucid] = video.author_thumbnail unless video.author_thumbnail.empty?
   Invidious::Frontend::ChannelAvatars.prepare_ids(env, avatar_ids, supplied_avatars)
-  has_transcript = !video.captions.empty?
+  has_transcript = !video.captions.empty? || params.quality == "sabr"
+  has_downloads = !video.no_backend_streams? || !video.captions.empty?
   chapters = Invidious::Videos::Chapters.from_descriptions(video.short_description, video.description_html, video.live_now ? 0 : video.length_seconds)
   has_timestamps = params.controls && !chapters.empty?
   has_tools = !!plid || video.live_chat_replay? || params.related_videos
@@ -161,8 +162,8 @@
 <% if clip_available %><a class="button" id="create-clip" href="/create_clip?videoId=<%= HTML.escape(video.id) %>"><%= Invidious::Frontend::Icons.render("scissors") %><span data-clip-label><%= I18n.translate(locale, "overhaul_clip") %></span></a><% end %>
 <details class="ui-menu video-context" data-ui-menu data-video-id="<%= HTML.escape(video.id) %>" data-channel-id="<%= HTML.escape(video.ucid) %>" data-channel-name="<%= HTML.escape(video.author) %>"><summary class="button"><%= Invidious::Frontend::Icons.render("ellipsis-vertical") %><%= I18n.translate(locale, "overhaul_more") %></summary><div class="menu-content video-context-actions">
 <a id="link-iv-listen" data-base-url="<%= HTML.escape(listen_url) %>" href="<%= HTML.escape(listen_url) %>"><%= Invidious::Frontend::Icons.render(params.listen ? "play" : "headphones") %><%= I18n.translate(locale, params.listen ? "Video mode" : "Audio mode") %></a>
-<button class="js-only" type="button" data-open-dialog="download-dialog"><%= Invidious::Frontend::Icons.render("download") %><%= I18n.translate(locale, "Download") %></button><noscript><a href="#download-fallback"><%= Invidious::Frontend::Icons.render("download") %><%= I18n.translate(locale, "Download") %></a></noscript>
-<% if has_transcript %><button class="js-only" id="transcript-toggle" type="button" aria-controls="transcript-panel" aria-expanded="false"><%= Invidious::Frontend::Icons.render("file-text") %><%= I18n.translate(locale, "ui_transcript") %></button><% end %>
+<% if has_downloads %><button class="js-only" type="button" data-open-dialog="download-dialog"><%= Invidious::Frontend::Icons.render("download") %><%= I18n.translate(locale, "Download") %></button><noscript><a href="#download-fallback"><%= Invidious::Frontend::Icons.render("download") %><%= I18n.translate(locale, "Download") %></a></noscript><% end %>
+<% if has_transcript %><button class="js-only" id="transcript-toggle" <%= "hidden" if video.captions.empty? %> type="button" aria-controls="transcript-panel" aria-expanded="false"><%= Invidious::Frontend::Icons.render("file-text") %><%= I18n.translate(locale, "ui_transcript") %></button><% end %>
 <% unless native_clip %><% if user && Invidious::DeArrow::IdentityCipher.ready?(CONFIG.dearrow_identity_key) %><button class="js-only" type="button" id="dearrow-open" aria-haspopup="dialog"><%= Invidious::Frontend::Icons.render("replace") %><%= I18n.translate(locale, "dearrow_contribute") %></button><noscript><span class="menu-note"><%= I18n.translate(locale, "overhaul_dearrow_nojs") %></span><a href="/preferences?section=dearrow&amp;field=private_id"><%= Invidious::Frontend::Icons.render("lock") %><%= I18n.translate(locale, "overhaul_identity_heading") %></a></noscript><% else %><a href="/preferences?section=dearrow"><%= Invidious::Frontend::Icons.render("replace") %><%= I18n.translate(locale, "dearrow_contribute") %></a><% end %><% end %>
 <% unless native_clip %><hr><%= rendered "overhaul/watch_destinations" %><% end %>
 </div></details></div></div>
@@ -197,8 +198,10 @@
 <%= rendered "overhaul/watch_comments" %>
 </div>
 <% unless native_clip %><% env.set "dearrow_hide_entry", true %><%= rendered "components/dearrow_contributions" %><% end %>
+<% if has_downloads %>
 <dialog id="download-dialog" class="ui-dialog" aria-labelledby="download-heading"><header class="dialog-heading ui-dialog-heading"><h2 id="download-heading"><%= I18n.translate(locale, "Download") %></h2><form method="dialog"><button class="icon-button" aria-label="<%= I18n.translate(locale, "Close") %>"><%= Invidious::Frontend::Icons.render("x") %></button></form></header><div class="ui-dialog-body"></div></dialog>
 <details id="download-fallback"><summary><%= I18n.translate(locale, "Download") %></summary><div id="download-options"><%= Invidious::Frontend::WatchPage.download_widget(locale, video, video_assets, spoiler_title_hidden ? Invidious::Frontend::ChannelSpoilers.label(env, :title, spoiler_date.nil?) : original_title) %></div></details>
+<% end %>
 <%= rendered "overhaul/watch_clip_config" %>
 <script src="/js/comment-threads.js?v=<%= ASSET_COMMIT %>"></script><script src="/js/watch.js?v=<%= ASSET_COMMIT %>"></script><script src="/js/player-ui.js?v=<%= ASSET_COMMIT %>"></script><script src="/js/player-dock.js?v=<%= ASSET_COMMIT %>"></script>
 <% if video.live_chat_replay? %><script src="/js/chat-preferences.js?v=<%= ASSET_COMMIT %>"></script><script src="/js/chat-timing.js?v=<%= ASSET_COMMIT %>"></script><script src="/js/live-chat.js?v=<%= ASSET_COMMIT %>"></script><% end %>

@@ -3,6 +3,7 @@ module Invidious::Routes::VideoPlayback
 
   # /videoplayback
   def self.get_video_playback(env)
+    return Errors.error_template(403, Config::NO_PLAYER_BACKEND_MESSAGE) if !CONFIG.player_backend?
     locale = env.get("preferences").as(Preferences).locale
     query_params = env.params.query
 
@@ -242,6 +243,7 @@ module Invidious::Routes::VideoPlayback
 
   # /videoplayback/*
   def self.get_video_playback_greedy(env)
+    return Errors.error_template(403, Config::NO_PLAYER_BACKEND_MESSAGE) if !CONFIG.player_backend?
     path = env.request.path
 
     path = path.lchop("/videoplayback/")
@@ -288,6 +290,8 @@ module Invidious::Routes::VideoPlayback
     audio_track = env.params.query["audio_track"]?
     is_drc = env.params.query["is_drc"]?
     audio_selection = !audio_track.nil? || !is_drc.nil?
+    # Explicit track selectors can still resolve a cached format locally.
+    return Errors.error_template(403, Config::NO_PLAYER_BACKEND_MESSAGE) unless CONFIG.player_backend? || audio_selection
     if audio_selection && (!(audio_track || "").matches?(/\A[A-Za-z0-9_.-]{0,100}\z/) || (is_drc && !{"true", "false"}.includes?(is_drc)))
       return Errors.error_template(400, "Invalid audio selector")
     end

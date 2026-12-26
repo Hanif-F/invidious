@@ -103,11 +103,11 @@
         function overview() {
             view(labels.settings);
             row(player_data.refresh_buffer, '', function () { panel.close(); player.refreshBuffer(); });
-            if (video_data.params.quality === 'dash' && !video_data.params.listen) {
+            if (player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen)) {
                 var qualityOptions = InvidiousStreamMenus.qualityOptions(player);
                 if (qualityOptions.length) row(labels.quality, InvidiousStreamMenus.selectedQualityText(player), function () { choices(labels.quality, qualityOptions); });
             } else componentChoices('qualitySelector', labels.quality);
-            if (video_data.params.quality === 'dash' && !video_data.params.listen) {
+            if (player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen)) {
                 var audioOptions = InvidiousStreamMenus.audioOptions(player);
                 if (audioOptions.some(function (option) { return !option.divider; })) {
                     row(labels.audio, InvidiousStreamMenus.selectedText(audioOptions), function () { choices(labels.audio, audioOptions); });

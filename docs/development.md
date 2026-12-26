@@ -30,6 +30,7 @@ Use [getting started](getting-started.md) for runtime setup. This guide maps sou
 git submodule update --init mocks
 shards install --skip-postinstall --skip-executables
 crystal scripts/fetch-player-dependencies.cr
+crystal scripts/fetch-sabr-dependencies.cr
 crystal build src/invidious.cr -Dskip_videojs_download -o /tmp/invidious-dev
 crystal build src/invidious.cr -Dapi_only -Dskip_videojs_download -o /tmp/invidious-api
 ```
@@ -121,6 +122,6 @@ Keep tests meaningful: fixture/browser passes do not certify real upstream parsi
 
 `.github/workflows/ci.yml` builds/tests a compiler matrix and Docker architectures, with a separate lint job. `frontend.yml` renders/browser-checks UI and runs selected blocking/account database suites; it runs the complete declared npm suite, but not every available database harness. `documentation.yml` checks deterministic references, local links/anchors, handbook reachability and whitespace without app startup, dependencies or network requests. Container stable/nightly workflows and release prep are separate.
 
-`scripts/fetch-player-dependencies.cr` resolves pinned player packages. `scripts/generate_js_licenses.cr` generates license markup used by the licenses page. `scripts/deploy-database.sh` bootstraps a role/database on systemd hosts. `scripts/install-dependencies.sh` installs platform prerequisites.
+`scripts/fetch-player-dependencies.cr` and `scripts/fetch-sabr-dependencies.cr` fetch pinned player packages. `scripts/generate_js_licenses.cr` generates license markup used by the licenses page. `scripts/deploy-database.sh` bootstraps a role/database on systemd hosts. `scripts/install-dependencies.sh` installs platform prerequisites.
 
 `scripts/create-release.py` prepares changelog prose through an external OpenAI-compatible endpoint, collects merged PRs through gh, updates shard/changelog versions and normally creates/pushes a release branch/PR. `--dry-run` still edits files and the current implementation still checks an API key and generates prose; it is not an offline/no-write switch. Inspect its arguments and workflow before intentional maintainer use. Tagging/publishing remain a separate release step. This documentation task does not run release tooling.

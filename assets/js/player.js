@@ -40,7 +40,7 @@ var options = {
             'durationDisplay',
             'progressControl',
             'Spacer',
-            ...(video_data.params.quality === 'dash' && !video_data.params.listen ? [] : ['audioTrackButton','qualitySelector']),
+            ...(player_data.use_sabr || (video_data.params.quality === 'dash' && !video_data.params.listen) ? [] : ['audioTrackButton','qualitySelector']),
             'playbackRateMenuButton',
             'fullscreenToggle'
         ]
@@ -84,6 +84,7 @@ if (CONFIG.videojs.max_goal_buffer_length) {
 }
 
 var player = window.player = videojs('player', options);
+if (player_data.use_sabr) window.InvidiousShaka.install(player, video_data, player_data);
 var playerWorkLife = new AbortController(), playerWorkActive = true, playerWorkEpoch = 0, playerAutoplayTimer;
 function playerAvailable() { return !player.isDisposed() && !!player.el() && player.el().isConnected && window.InvidiousStorage.isCurrent(); }
 function currentPlayerWork() { return playerWorkActive && playerAvailable(); }
@@ -114,6 +115,7 @@ var cancelBufferRefreshRestore;
 var automaticReloadTimer;
 player.refreshBuffer = function () {
     if (!currentPlayerWork()) return;
+    if (player_data.use_sabr) return player.shaka.refresh();
     var currentSource = player.currentSource();
     if (!currentSource || !currentSource.src) return;
 
@@ -257,7 +259,7 @@ controlBar.addChild(refreshButton, {}, controlBar.children().indexOf(controlBar.
 player.on('error', function () {
     if (!currentPlayerWork()) return;
     if (window.InvidiousVerification) window.InvidiousVerification.check();
-    if (video_data.params.quality === 'dash') return;
+    if (player_data.use_sabr || video_data.params.quality === 'dash') return;
 
     var localNotDisabled = (
         !player.currentSrc().includes('local=true') && !video_data.local_disabled
@@ -617,7 +619,7 @@ if (!video_data.clip && !video_data.skip_playback_position && video_data.params.
     let started = false;
 
     if (!hasTimeParam) {
-        set_seconds_after_start(rememberedTime >= video_data.length_seconds ? 0 : rememberedTime);
+        set_seconds_after_start(video_data.length_seconds > 0 && rememberedTime >= video_data.length_seconds ? 0 : rememberedTime);
     }
 
     // Startup seeks, pauses and source changes must not overwrite account progress.
@@ -763,7 +765,7 @@ if (!video_data.clip && !video_data.live_now && !(video_data.params.video_end > 
     window.addEventListener('online', function () { flushCompletion(false); }, {signal:playerWorkLife.signal});
 }
 
-if (video_data.params.autoplay) {
+if (!player_data.use_sabr && video_data.params.autoplay) {
     var bpb = player.getChild('bigPlayButton');
     bpb.hide();
 
@@ -785,13 +787,14 @@ if (video_data.params.autoplay) {
 var videoThumbnailsInitialized = false;
 function enableVideoThumbnails() {
     if (player_data.spoiler_thumbnail_hidden || player.isDisposed()) return;
+    if (player_data.use_sabr && !player.shaka.board) return;
     if (videoThumbnailsInitialized) {
         if (player.vttThumbnails.vttData && !player.vttThumbnails.thumbnailHolder) player.vttThumbnails.setupThumbnailElement();
         return;
     }
     videoThumbnailsInitialized = true;
     player.vttThumbnails({
-        src: location.origin + '/api/v1/storyboards/' + video_data.id + '?height=90',
+        src: player_data.use_sabr ? '' : location.origin + '/api/v1/storyboards/' + video_data.id + '?height=90',
         showTimestamp: true
     });
     // The vendor installs its instance in a ready callback. Guard that instance,
@@ -804,6 +807,7 @@ function enableVideoThumbnails() {
         thumbnails.setupThumbnailElement = function () {
             if (!player_data.spoiler_thumbnail_hidden && !player.isDisposed()) return setupThumbnails.apply(this,arguments);
         };
+        if (player_data.use_sabr) player.shaka.thumbnails(thumbnails);
         if (player_data.spoiler_thumbnail_hidden) disableVideoThumbnails();
     });
 }
@@ -1232,7 +1236,7 @@ addEventListener('keydown', function (e) {
 if (player.share) player.share(shareOptions);
 
 // show the preferred caption by default
-if (player_data.preferred_caption_found) {
+if (!player_data.use_sabr && player_data.preferred_caption_found) {
     player.ready(function () {
         if (!video_data.params.listen && video_data.params.quality === 'dash') {
             // play.textTracks()[0] on DASH mode is showing some debug messages

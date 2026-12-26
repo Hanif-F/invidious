@@ -70,6 +70,10 @@ module Invidious::Routes::Watch
       return Errors.error_template(500, ex)
     end
 
+    if reason = video.unplayable_reason
+      return Errors.error_template(500, InfoException.new(video.subreason || reason))
+    end
+
     if native_clip || preview_clip
       if error = Invidious::Clips.source_error(video)
         return Routes::Clips.unavailable(env, native_clip) if native_clip
@@ -103,7 +107,10 @@ module Invidious::Routes::Watch
     end
     env.params.query.delete_all("iv_load_policy")
 
-    if watched && preferences.watch_history
+    # An unplayable video (rendered with its error, or refused below because no
+    # player can play it on this instance) hasn't actually been watched.
+    playable = video.unplayable_reason.nil? && !(video.no_backend_streams? && CONFIG.disabled?("dash"))
+    if watched && preferences.watch_history && playable
       Invidious::Database::WatchHistory.record(user.as(User), id, video)
     end
 
@@ -112,7 +119,9 @@ module Invidious::Routes::Watch
     playback_position = playback_sync ? Invidious::Database::PlaybackPositions.select(user.not_nil!.email, id).try(&.[:position_seconds]) : nil
     chat_timing_ms = user && video.live_chat_replay? ? Invidious::Database::ChatTimingOffsets.select(user.email, id) : 0
 
-    if CONFIG.enable_user_notifications && notifications && notifications.includes? id
+    # Keep the notification when the video can't be played (the error record is
+    # rendered, but the user hasn't actually watched the video).
+    if CONFIG.enable_user_notifications && notifications && notifications.includes?(id) && playable
       Invidious::Database::Users.remove_notification(user.as(User), id)
       env.get("user").as(User).notifications.delete(id)
       notifications.delete(id)
@@ -149,16 +158,43 @@ module Invidious::Routes::Watch
     video_streams = video.video_streams
     audio_streams = video.audio_streams
 
+    # No backend stream and SABR is disabled with DASH: nothing can play the video.
+    if video.no_backend_streams? && CONFIG.disabled?("dash") && !params.raw
+      return Errors.error_template(404, InfoException.new("This video can't be played on this instance: no video stream is available."))
+    end
+
+    # Without any stream from the backend (e.g. no Invidious companion), only
+    # the SABR player can play the video, as it fetches the streams itself.
+    # Raw requests need a backend stream, they are handled below.
+    if video.no_backend_streams? && params.quality != "sabr" && !params.raw && !CONFIG.disabled?("dash")
+      # With Invidious companion, a missing stream is a failed companion request
+      # (e.g. a timeout): render the SABR player without changing the URL, so a
+      # reload tries companion and the chosen player again.
+      if CONFIG.invidious_companion.present?
+        params.quality = "sabr"
+      else
+        env.params.query.delete_all("quality")
+        env.params.query["quality"] = "sabr"
+        # `listen` was removed from the query above: keep the resolved choice, so an
+        # explicit listen=0 still overrides an audio-only preference
+        env.params.query["listen"] = params.listen ? "1" : "0"
+        return env.redirect "#{native_clip ? native_clip.permalink : "/watch"}?#{env.params.query}"
+      end
+    end
+
     # Videos that are a premiere do not have audio streams.
-    if video.premiere_timestamp.nil?
+    if video.premiere_timestamp.nil? && video.reason.nil?
       # Older videos may not have audio sources available.
       # We redirect here so they're not unplayable
       if audio_streams.empty? && !video.live_now
         if params.quality == "dash"
           env.params.query.delete_all("quality")
-          env.params.query["quality"] = "medium"
+          # Without any stream from the backend (no Invidious companion), the
+          # "medium" player can't play either, SABR fetches its own streams.
+          env.params.query["quality"] = fmt_stream.empty? ? "sabr" : "medium"
           return env.redirect "#{native_clip ? native_clip.permalink : "/watch"}?#{env.params.query}"
-        elsif params.listen
+        elsif params.listen && params.quality != "sabr"
+          # The SABR player fetches its own audio streams
           env.params.query.delete_all("listen")
           env.params.query["listen"] = "0"
           return env.redirect "#{native_clip ? native_clip.permalink : "/watch"}?#{env.params.query}"
@@ -183,6 +219,12 @@ module Invidious::Routes::Watch
     thumbnail = "/vi/#{video.id}/maxres.jpg"
 
     if params.raw
+      if reason = video.reason
+        return Errors.error_template(500, InfoException.new(video.subreason || reason))
+      elsif (params.listen ? audio_streams : fmt_stream).empty?
+        return Errors.error_template(404, InfoException.new("No stream is available for this video on this instance."))
+      end
+
       if params.listen
         audio_streams = Invidious::Videos::AudioPreferences.select(audio_streams, params.preferred_audio)
         url = audio_streams[0]["url"].as_s
@@ -217,6 +259,11 @@ module Invidious::Routes::Watch
 
     if CONFIG.invidious_companion.present?
       invidious_companion = CONFIG.invidious_companion.sample
+    end
+
+    # The SABR player is only rendered for playable videos (and upcoming premieres)
+    if params.quality == "sabr" && video.unplayable_reason.nil?
+      Invidious::Routes::BeforeAll.allow_eval_for_sabr_player(env)
     end
 
     templated "watch"
@@ -347,44 +394,7 @@ module Invidious::Routes::Watch
     if CONFIG.invidious_companion.present?
       return Errors.error_template(403, "Downloads should be routed through Companion when present")
     end
-
-    title = env.params.body["title"]? || ""
-    video_id = env.params.body["id"]? || ""
-    selection = env.params.body["download_widget"]?
-
-    if title.empty? || video_id.empty? || selection.nil?
-      return Errors.error_template(400, "Missing form data")
-    end
-
-    download_widget = JSON.parse(selection)
-
-    extension = download_widget["ext"].as_s
-    filename = "#{title}-#{video_id}.#{extension}"
-
-    # Delete the now useless URL parameters
-    env.params.body.delete("id")
-    env.params.body.delete("title")
-    env.params.body.delete("download_widget")
-
-    # Pass form parameters as URL parameters for the handlers of both
-    # /latest_version and /api/v1/captions. This avoids an un-necessary
-    # redirect and duplicated (and hazardous) sanity checks.
-    if label = download_widget["label"]?
-      # URL params specific to /api/v1/captions/:id
-      env.params.url["id"] = video_id
-      env.params.query["title"] = filename
-      env.params.query["label"] = URI.decode_www_form(label.as_s)
-
-      return Invidious::Routes::API::V1::Videos.captions(env)
-    elsif itag = download_widget["itag"]?.try &.as_i.to_s
-      # URL params specific to /latest_version
-      env.params.query["id"] = video_id
-      env.params.query["title"] = filename
-      env.params.query["local"] = "true"
-
-      return Invidious::Routes::VideoPlayback.latest_version(env)
-    else
-      return Errors.error_template(400, "Invalid label or itag")
-    end
+    # Without companion there is nothing to download (no stream nor caption)
+    return Errors.error_template(403, Config::NO_PLAYER_BACKEND_MESSAGE)
   end
 end

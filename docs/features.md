@@ -25,8 +25,8 @@ The following inventory covers the user-visible capabilities implemented in this
 
 | Feature | Behavior | Details |
 | --- | --- | --- |
-| Video player | Video.js with custom controls, progress, fullscreen, rate, volume, quality and codec choices | [Playback](playback.md) |
-| Adaptive streams | DASH/HLS, separate video/audio representations, metadata and proxy routes | [Playback](playback.md) |
+| Video player | Video.js and Shaka Player with shared controls, progress, fullscreen, rate, volume, quality and codec choices | [Playback](playback.md) |
+| Adaptive streams | SABR, DASH/HLS, separate video/audio representations, metadata and proxy routes | [Playback](playback.md) |
 | Audio-only listening | Select listening mode and audio/language tracks when supplied by upstream | [Playback](playback.md) |
 | Stable Volume variants | Distinguish DRC/stable-volume audio from original variants; availability depends on metadata | [Playback](playback.md) |
 | Captions and transcripts | Choose caption tracks, download VTT, browse transcript text and seek | [Playback](playback.md) |

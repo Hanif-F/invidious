@@ -62,6 +62,7 @@ CURRENT_COMMIT       = "fixture"
 CURRENT_VERSION      = "fixture"
 CURRENT_TAG          = ""
 ASSET_COMMIT         = "fixture"
+SHAKA_PLAYER_SCRIPT = "shaka-player.ui.js"
 SOFTWARE             = {"version" => "fixture", "branch" => "fixture"}
 OUTPUT               = File.open(File::NULL, "w")
 LOGGER               = Invidious::LogHandler.new(OUTPUT, LogLevel::Off)
@@ -385,6 +386,8 @@ Dir.mkdir_p(output)
   File.write("#{output}/browse-#{suffix}.html", browse_fixture(fixture_env("/feed/popular", mode)))
 end
 File.write("#{output}/watch-single.html", watch_fixture(fixture_env("/watch?v=2isYuQZMbdU"), nil))
+File.write("#{output}/watch-sabr.html", watch_fixture(fixture_env("/watch?v=2isYuQZMbdU"), nil, quality: "sabr"))
+File.write("#{output}/embed-sabr.html", watch_fixture(fixture_env("/embed/2isYuQZMbdU"), nil, true, quality: "sabr"))
 File.write("#{output}/watch-chat.html", watch_fixture(fixture_env("/watch?v=2isYuQZMbdU"), nil, chat: true))
 File.write("#{output}/watch-chat-only.html", watch_fixture(fixture_env("/watch?v=2isYuQZMbdU"), nil, chat: true, chat_only: true))
 File.write("#{output}/watch-thin.html", watch_fixture(fixture_env("/watch?v=2isYuQZMbdU&list=PLfixture&index=2", "dark", true)))
@@ -519,6 +522,7 @@ require "./member_checks"
 check_member_preferences
 require "./codec_checks"
 check_codec_preferences
+check_sabr_preferences
 require "./seek_checks"
 check_seek_preferences
 require "./audio_checks"

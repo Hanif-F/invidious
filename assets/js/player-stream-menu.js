@@ -223,6 +223,7 @@
     }
 
     function selectedQualityText(player) {
+        if (player.shaka) return selectedText(qualityOptions(player));
         var entries = qualityEntries(player);
         if (!entries.length) return '';
         if (isAutoQuality(player)) return labels.auto || 'Auto';
@@ -429,6 +430,7 @@
     }
 
     function qualityOptions(player) {
+        if (player.shaka) return player.shaka.qualityOptions();
         var entries = qualityEntries(player);
         var levels = entries.map(function (entry) { return entry.level; });
         if (!levels.length) return [];
@@ -633,6 +635,7 @@
     }
 
     function audioOptions(player) {
+        if (player.shaka) return player.shaka.audioOptions();
         var entries = audioEntries(player);
         var regular = entries.filter(function (entry) { return entry.original && !entry.stable; });
         var stable = entries.filter(function (entry) { return entry.original && entry.stable; });

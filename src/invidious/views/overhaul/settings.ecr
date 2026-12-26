@@ -14,6 +14,7 @@
 <input type="hidden" name="csrf_token" value="<%= HTML.escape(env.get?("csrf_token").try(&.as(String)) || "") %>">
 <input type="hidden" name="browser_profile" value="<%= HTML.escape(env.get?("settings_draft").try(&.as(String)).try { |draft| URI::Params.parse(draft)["browser_profile"]? } || Invidious::BrowserProfiles.render_scope(env)) %>"><input type="hidden" name="section" value="<%= section %>">
 <% Invidious::WebPreferences::SECTIONS[section].each do |field| %>
+<% next if field.starts_with?("quality_sabr") && CONFIG.disabled?("dash") %>
 <% next if section == "ai-filter" && field != "ai_filter_enabled" %>
 <% next if section == "sponsorblock" && field != "sponsorblock_enabled" %>
 <% if Invidious::WebPreferences::MERGED_MAPS.includes?(field) %>

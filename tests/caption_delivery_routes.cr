@@ -9,7 +9,13 @@ require "../src/invidious/videos/caption"
 
 VTT = "WEBVTT\n\n00:00:00.000 --> 00:00:03.000\nFixture caption\n"
 
-class CaptionFixtureConfig
+class Config
+  NO_PLAYER_BACKEND_MESSAGE = "Unavailable"
+
+  def player_backend?
+    invidious_companion.present?
+  end
+
   property invidious_companion = [1]
   property use_innertube_for_captions = false
 end
@@ -40,7 +46,7 @@ class CaptionFixturePool
   end
 end
 
-CONFIG         = CaptionFixtureConfig.new
+CONFIG         = Config.new
 COMPANION_POOL = CaptionFixturePool.new
 YT_POOL        = CaptionFixturePool.new
 
@@ -57,7 +63,11 @@ def invidious_companion_encrypt(id)
   "signed-#{id}"
 end
 
-record CaptionFixtureVideo, captions : Array(Invidious::Videos::Captions::Metadata)
+record CaptionFixtureVideo, captions : Array(Invidious::Videos::Captions::Metadata) do
+  def unplayable_reason
+    nil
+  end
+end
 
 def get_video(id, region = nil)
   CaptionFixtureVideo.new([

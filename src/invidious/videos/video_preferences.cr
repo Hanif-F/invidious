@@ -1,3 +1,5 @@
+require "./sabr_preferences"
+
 module Invidious::Videos
   extend self
 
@@ -19,6 +21,8 @@ module Invidious::Videos
     property preferred_audio : String
     property quality : String
     property quality_dash : String
+    property quality_sabr : String
+    property quality_sabr_resolution : String
     property raw : Bool
     property region : String?
     property related_videos : Bool
@@ -46,6 +50,8 @@ module Invidious::Videos
     quality_dash = query["quality_dash"]?
     video_codec = query["video_codec"]?
     preferred_audio = query["preferred_audio"]?
+    quality_sabr = query["quality_sabr"]?
+    quality_sabr_resolution = query["quality_sabr_resolution"]?
     region = query["region"]?
     related_videos = query["related_videos"]?.try { |q| (q == "true" || q == "1").to_unsafe }
     speed = query["speed"]?.try &.rchop("x").to_f?
@@ -70,6 +76,8 @@ module Invidious::Videos
       quality_dash ||= preferences.quality_dash
       video_codec ||= preferences.video_codec
       preferred_audio ||= preferences.preferred_audio
+      quality_sabr ||= preferences.quality_sabr
+      quality_sabr_resolution ||= preferences.quality_sabr_resolution
       related_videos ||= preferences.related_videos.to_unsafe
       speed ||= preferences.speed
       video_loop ||= preferences.video_loop.to_unsafe
@@ -92,6 +100,11 @@ module Invidious::Videos
     quality_dash ||= CONFIG.default_user_preferences.quality_dash
     video_codec = Preferences::VideoCodec.normalize(video_codec || CONFIG.default_user_preferences.video_codec)
     preferred_audio = AudioPreferences.normalize(preferred_audio || CONFIG.default_user_preferences.preferred_audio)
+    quality_sabr ||= CONFIG.default_user_preferences.quality_sabr
+    # Only the codecs the SABR player knows; the value is printed in the page.
+    quality_sabr = "vp9" if !SABR_CODECS.includes?(quality_sabr)
+    quality_sabr_resolution ||= CONFIG.default_user_preferences.quality_sabr_resolution
+    quality_sabr_resolution = "auto" if !SABR_RESOLUTIONS.includes?(quality_sabr_resolution)
     related_videos ||= CONFIG.default_user_preferences.related_videos.to_unsafe
     speed ||= CONFIG.default_user_preferences.speed
     video_loop ||= CONFIG.default_user_preferences.video_loop.to_unsafe
@@ -115,7 +128,8 @@ module Invidious::Videos
     vr_mode = vr_mode == 1
     save_player_pos = save_player_pos == 1
 
-    if CONFIG.disabled?("dash") && quality == "dash"
+    # SABR streams through the /proxy route, so it is disabled along with DASH
+    if CONFIG.disabled?("dash") && {"dash", "sabr"}.includes?(quality)
       quality = "high"
     end
 
@@ -142,31 +156,33 @@ module Invidious::Videos
     controls = controls >= 1
 
     params = VideoPreferences.new({
-      annotations:        annotations,
-      preload:            preload,
-      autoplay:           autoplay,
-      comments:           comments,
-      continue:           continue,
-      continue_autoplay:  continue_autoplay,
-      controls:           controls,
-      listen:             listen,
-      local:              local,
-      player_style:       player_style,
-      preferred_captions: preferred_captions,
-      quality:            quality,
-      quality_dash:       quality_dash,
-      video_codec:        video_codec,
-      preferred_audio:    preferred_audio,
-      raw:                raw,
-      region:             region,
-      related_videos:     related_videos,
-      speed:              speed,
-      video_end:          video_end,
-      video_loop:         video_loop,
-      extend_desc:        extend_desc,
-      video_start:        video_start,
-      vr_mode:            vr_mode,
-      save_player_pos:    save_player_pos,
+      annotations:             annotations,
+      preload:                 preload,
+      autoplay:                autoplay,
+      comments:                comments,
+      continue:                continue,
+      continue_autoplay:       continue_autoplay,
+      controls:                controls,
+      listen:                  listen,
+      local:                   local,
+      player_style:            player_style,
+      preferred_captions:      preferred_captions,
+      quality:                 quality,
+      quality_dash:            quality_dash,
+      video_codec:             video_codec,
+      preferred_audio:         preferred_audio,
+      raw:                     raw,
+      region:                  region,
+      related_videos:          related_videos,
+      speed:                   speed,
+      video_end:               video_end,
+      video_loop:              video_loop,
+      extend_desc:             extend_desc,
+      video_start:             video_start,
+      vr_mode:                 vr_mode,
+      save_player_pos:         save_player_pos,
+      quality_sabr:            quality_sabr,
+      quality_sabr_resolution: quality_sabr_resolution,
     })
 
     return params

@@ -30,6 +30,8 @@ module Invidious::Frontend::Settings
     "seek_seconds"                        => "preferences_seek_seconds_label",
     "video_codec"                         => "preferences_video_codec_label",
     "quality"                             => "preferences_quality_label",
+    "quality_sabr"                        => "preferences_quality_sabr_label",
+    "quality_sabr_resolution"             => "preferences_quality_sabr_resolution_label",
     "quality_dash"                        => "preferences_quality_dash_label",
     "preferred_audio"                     => "preferences_preferred_audio_label",
     "annotations"                         => "preferences_annotations_label",
@@ -89,7 +91,7 @@ module Invidious::Frontend::Settings
 
   # These choices are public, static metadata. Never enumerate a user's saved
   # playlist titles or future account-derived options in the shared search index.
-  SEARCH_OPTION_FIELDS = %w(dark_mode quality quality_dash video_codec comments captions default_home feed_menu sort region seek_seconds locale preferred_audio)
+  SEARCH_OPTION_FIELDS = %w(dark_mode quality quality_dash quality_sabr quality_sabr_resolution video_codec comments captions default_home feed_menu sort region seek_seconds locale preferred_audio)
 
   def hint(locale : String, field : String) : String?
     HINTS[field]?.try { |key| I18n.translate(locale, key) }
@@ -204,7 +206,9 @@ module Invidious::Frontend::Settings
     locale = env.get("preferences").as(Preferences).locale
     values = case field
              when "dark_mode"                 then ["", "light", "dark"]
-             when "quality"                   then %w(dash medium small)
+             when "quality"                   then CONFIG.disabled?("dash") ? %w(medium small) : %w(dash sabr medium small)
+             when "quality_sabr"              then Invidious::Videos::SABR_CODECS.to_a
+             when "quality_sabr_resolution"   then Invidious::Videos::SABR_RESOLUTIONS.to_a
              when "quality_dash"              then Invidious::NativePreferences::QUALITIES
              when "video_codec"               then %w(auto av1 h264)
              when "comments"                  then ["", "youtube"]
@@ -237,13 +241,14 @@ module Invidious::Frontend::Settings
       end
       values.map do |entry|
         key = case field
-              when "dark_mode"                 then entry.empty? ? "preferences_color_system" : entry
-              when "quality"                   then "preferences_quality_option_#{entry}"
-              when "quality_dash"              then "preferences_quality_dash_option_#{entry}"
-              when "video_codec"               then "preferences_video_codec_option_#{entry}"
-              when "sort"                      then Invidious::Frontend::SubscriptionFeed::SORT_LABELS[entry]? || entry
-              when "default_home", "feed_menu" then entry.empty? ? "Search" : entry
-              else                                  entry.empty? ? "none" : entry
+              when "dark_mode"                               then entry.empty? ? "preferences_color_system" : entry
+              when "quality"                                 then "preferences_quality_option_#{entry}"
+              when "quality_sabr"                            then "preferences_quality_sabr_option_#{entry}"
+              when "quality_dash", "quality_sabr_resolution" then "preferences_quality_dash_option_#{entry}"
+              when "video_codec"                             then "preferences_video_codec_option_#{entry}"
+              when "sort"                                    then Invidious::Frontend::SubscriptionFeed::SORT_LABELS[entry]? || entry
+              when "default_home", "feed_menu"               then entry.empty? ? "Search" : entry
+              else                                                entry.empty? ? "none" : entry
               end
         {entry, I18n.translate(locale, key)}
       end

@@ -14,6 +14,7 @@ dependencies installed:
 git submodule update --init mocks
 shards install --skip-postinstall --skip-executables
 crystal scripts/fetch-player-dependencies.cr
+crystal scripts/fetch-sabr-dependencies.cr
 crystal run tests/frontend/render_fixtures.cr -Dskip_videojs_download
 crystal run tests/frontend/render_recovery_fixtures.cr -Dapi_only -Dskip_videojs_download
 ffmpeg -f lavfi -i color=c=0x303a53:s=320x180:r=12 -t 4 -an -c:v libvpx -y tests/frontend/.generated/fixture.webm

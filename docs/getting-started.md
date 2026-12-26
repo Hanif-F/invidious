@@ -8,7 +8,7 @@ Run commands from the repository root unless a command explicitly changes direct
 
 The dependency manifest [shard.yml](../shard.yml) declares Crystal `>= 1.14.1, < 2.0.0`; the repository Dockerfile builds with Crystal 1.21.0. That compatibility range is not a recommendation to deploy an old unpatched compiler. Shards installs the locked Crystal dependencies in [shard.lock](../shard.lock).
 
-A native build needs Git, Crystal/Shards, a C toolchain and native development libraries for OpenSSL, libxml2, libyaml, GMP, SQLite and compression as required by the platform/linker. The exact package mapping is illustrated by [install-dependencies.sh](../scripts/install-dependencies.sh), [Dockerfile](../docker/Dockerfile) and [Nix files](../nix). The install script uses system package managers and privileges; inspect it before running on your host. Runtime CAPTCHA generation uses `rsvg-convert` and available fonts. Timezone features use system zoneinfo. PostgreSQL must be available; Invidious Companion must be deployed separately for video playback.
+A native build needs Git, Crystal/Shards, a C toolchain and native development libraries for OpenSSL, libxml2, libyaml, GMP, SQLite and compression as required by the platform/linker. The exact package mapping is illustrated by [install-dependencies.sh](../scripts/install-dependencies.sh), [Dockerfile](../docker/Dockerfile) and [Nix files](../nix). The install script uses system package managers and privileges; inspect it before running on your host. Runtime CAPTCHA generation uses `rsvg-convert` and available fonts. Timezone features use system zoneinfo. PostgreSQL must be available. Deploy Invidious Companion for classic playback and downloads. [SABR playback](playback.md#sabr-and-companion) can work without Companion.
 
 ## Build locally
 
@@ -16,6 +16,7 @@ A native build needs Git, Crystal/Shards, a C toolchain and native development l
 git submodule update --init mocks
 shards install --skip-postinstall --skip-executables
 crystal scripts/fetch-player-dependencies.cr
+crystal scripts/fetch-sabr-dependencies.cr
 crystal build src/invidious.cr --release -Dskip_videojs_download -o invidious
 ```
 

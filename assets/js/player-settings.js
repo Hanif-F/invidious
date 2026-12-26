@@ -101,8 +101,8 @@
                 }};
             }) : [];
         }
-        function quality() { return video_data.params.quality === 'dash' && !video_data.params.listen ? InvidiousStreamMenus.qualityOptions(player) : fallbackOptions('qualitySelector'); }
-        function audio() { return video_data.params.quality === 'dash' && !video_data.params.listen ? InvidiousStreamMenus.audioOptions(player) : fallbackOptions('audioTrackButton'); }
+        function quality() { return player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen) ? InvidiousStreamMenus.qualityOptions(player) : fallbackOptions('qualitySelector'); }
+        function audio() { return player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen) ? InvidiousStreamMenus.audioOptions(player) : fallbackOptions('audioTrackButton'); }
         function captionTrack(track) { return track && (track.kind === 'captions' || track.kind === 'subtitles'); }
         function tracks() { return Array.from(player.textTracks()).filter(captionTrack); }
         function remoteTracks() { return Array.from(player.remoteTextTrackEls ? player.remoteTextTrackEls() : []).filter(function (el) { return captionTrack(el.track); }); }

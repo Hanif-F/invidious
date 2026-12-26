@@ -38,6 +38,14 @@
         // Preserve the current playback choices even if account defaults changed
         // while this cached document was away. Do not carry unrelated URL fields.
         ['listen','speed','local'].forEach(function (key) { url.searchParams.set(key,String(params[key])); });
+        // A temporary Companion failure also sets params.quality to SABR.
+        // Only propagate explicit URL choices when advancing the queue.
+        if (params.quality === 'sabr') {
+            var overrides = new URLSearchParams(location.search);
+            ['quality', 'quality_sabr', 'quality_sabr_resolution'].forEach(function (key) {
+                if (key === 'quality' ? overrides.get(key) === 'sabr' : overrides.has(key)) url.searchParams.set(key, params[key]);
+            });
+        }
         return url.pathname+url.search;
     }
     function arm(item) {

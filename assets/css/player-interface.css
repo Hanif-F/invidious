@@ -72,3 +72,20 @@
     .player-settings-panel .player-settings-content { overscroll-behavior: contain; }
     .player-settings-panel .player-settings-content > :is(button,a) { min-block-size: 44px; }
 }
+
+/* The SABR layer carries loading, retry and error UI. Video.js owns the
+   media element, sizing, fullscreen and controls, including in embeds. */
+.iv-shaka #sabr-player-container {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0 !important;
+    background: transparent;
+    pointer-events: none;
+}
+.iv-shaka .sabr-click-to-play,
+.iv-shaka .sabr-error-display { pointer-events: auto; }
+.iv-shaka .sabr-click-to-play { z-index: 5; }
+.iv-shaka .vjs-loading-spinner { display: none; }
