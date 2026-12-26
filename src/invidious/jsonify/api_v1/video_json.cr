@@ -90,7 +90,7 @@ module Invidious::JSONify::APIv1
       end
 
       # The manifest endpoint answers 403 without Invidious companion
-      json.field "dashUrl", "#{HOST_URL}/api/manifest/dash/id/#{video.id}" if CONFIG.player_backend?
+      json.field "dashUrl", "#{HOST_URL}/api/manifest/dash/id/#{video.id}" if CONFIG.player_backend? && !video.no_backend_streams?
 
       json.field "adaptiveFormats" do
         json.array do

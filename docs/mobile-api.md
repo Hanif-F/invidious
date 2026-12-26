@@ -380,10 +380,15 @@ tokens issued after this update include `GET;POST:dearrow/*` and
 `PUT:dearrow/identity`. Existing tokens must be renewed by signing in again.
 
 - `GET /api/v1/auth/dearrow/identity` returns `{ready: boolean, configured: boolean}`.
+  Add `?revision=true` to receive an opaque account-bound `revision` as well.
   This read never creates an identity and never returns a private ID.
 - `PUT /api/v1/auth/dearrow/identity` accepts `{privateId: string}`. A blank string
   preserves the identity; otherwise import a valid private ID of 30–256 ASCII
-  letters, numbers, underscores or hyphens. Success returns `{ok: true}`.
+  letters, numbers, underscores or hyphens. Updated clients also send the
+  revision from the status read and a boolean `confirmed`. Existing identities
+  require `confirmed: true` with a current revision, and a stale revision returns
+  HTTP 409. Legacy requests with only `privateId` retain their original contract.
+  Success returns `{ok: true}`.
 - `GET /api/v1/auth/dearrow/:id/submissions` returns the same `{titles: [...]}`
   contract as the web submissions route, including `title`, `original`, `votes`,
   `locked` and `UUID`, in upstream order.

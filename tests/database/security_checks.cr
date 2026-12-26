@@ -387,9 +387,19 @@ def check_public_security
   check(PG_DB.query_one("SELECT count(*) FROM playlists WHERE author = $1", bob.email, as: Int64) == 1, "Deletion removed another user's playlist")
   check(Invidious::Database::SessionIDs.select_email(bob_sid) == bob.email, "Deletion removed another user's session")
 
-  {"r1.googlevideo.com@127.0.0.1", "r1.googlevideo.com.attacker.invalid", "127.0.0.1/r1.googlevideo.com"}.each do |host|
-    result = security_request("GET", "/videoplayback?host=#{URI.encode_www_form(host)}")
-    check(result.response.status_code == 400, "Invalid media destination reached network path")
+  companions = CONFIG.invidious_companion
+  begin
+    CONFIG.invidious_companion = [] of Config::CompanionConfig
+    check(security_request("GET", "/videoplayback?host=r1.googlevideo.com").response.status_code == 403, "Missing Companion did not reject native playback")
+    # Exercise the host validation with a configured backend without reaching
+    # either Companion or the network for any rejected destination.
+    CONFIG.invidious_companion = [Config::CompanionConfig.from_yaml("private_url: http://127.0.0.1:1")]
+    {"r1.googlevideo.com@127.0.0.1", "r1.googlevideo.com.attacker.invalid", "127.0.0.1/r1.googlevideo.com"}.each do |host|
+      result = security_request("GET", "/videoplayback?host=#{URI.encode_www_form(host)}")
+      check(result.response.status_code == 400, "Invalid media destination reached network path")
+    end
+  ensure
+    CONFIG.invidious_companion = companions
   end
   check(security_request("GET", "/feed/private?token=secret").response.headers["Cache-Control"] == "private, no-store", "Private feed is cacheable")
   puts "Public security checks passed: ownership, embeds, API scopes, CSRF, deletion and cache headers"

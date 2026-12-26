@@ -65,6 +65,7 @@ CURRENT_COMMIT = "fixture"
 CURRENT_VERSION = "fixture"
 CURRENT_TAG = ""
 ASSET_COMMIT = "fixture"
+SHAKA_PLAYER_SCRIPT = "shaka-player.ui.js"
 SOFTWARE = {"version" => "fixture", "branch" => "fixture"}
 OUTPUT = File.open(File::NULL, "w")
 LOGGER = Invidious::LogHandler.new(OUTPUT, LogLevel::Off)

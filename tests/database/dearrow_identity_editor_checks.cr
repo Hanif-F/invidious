@@ -85,6 +85,18 @@ def check_identity_editor_routes
   check(store.identity(owner, CONFIG.dearrow_identity_key) == before_blank, "Blank identity import replaced the stored identity")
   native = security_request("GET", "/api/v1/auth/dearrow/identity", sid: sid)
   check(JSON.parse(native.get("test_result").as(String)).as_h.keys.sort == %w(configured ready), "Native identity status wire changed")
+  native_revision = security_request("GET", "/api/v1/auth/dearrow/identity?revision=true", sid: sid)
+  revision = JSON.parse(native_revision.get("test_result").as(String))["revision"].as_s
+  # The revision is opaque and allows the native editor to use the same CAS as the web.
+  check(revision == store.snapshot(owner, HMAC_KEY)[:revision], "Native identity revision did not match web")
+  token = Invidious::Helpers::Tokens.generate_token(owner, [":*"], nil, HMAC_KEY, sid)
+  native_path = "/api/v1/auth/dearrow/identity"
+  check(security_request("PUT", native_path, bearer: token, body: {privateId: "g" * 64, revision: revision, confirmed: false}.to_json).response.status_code == 400, "Native replacement bypassed confirmation")
+  check(store.identity(owner, CONFIG.dearrow_identity_key) == before_blank, "Unconfirmed native import changed identity")
+  check(security_request("PUT", native_path, bearer: token, body: {privateId: "g" * 64, revision: revision, confirmed: true}.to_json).response.status_code == 200, "Confirmed native import failed")
+  check(security_request("PUT", native_path, bearer: token, body: {privateId: "h" * 64, revision: revision, confirmed: true}.to_json).response.status_code == 409, "Stale native import overwrote identity")
+  check(store.identity(owner, CONFIG.dearrow_identity_key) == "g" * 64, "Stale native import mutated identity")
+
   check(Invidious::Database::Users.preference_json(owner) == prefs && PG_DB.query_one("SELECT ciphertext FROM dearrow_identities WHERE email=$1", other, as: String) == other_cipher, "Identity editor changed preferences or another account")
   CONFIG.dearrow_identity_key = ""
   setup = security_request("GET", "#{path}?format=json", sid: sid)

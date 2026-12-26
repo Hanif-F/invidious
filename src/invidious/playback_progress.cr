@@ -73,9 +73,15 @@ module Invidious::PlaybackProgress
   end
 
   private def fetch_eligibility(video_id : String) : Bool?
-    !get_video(video_id, refresh: false).music_genre?
+    video = get_video(video_id, refresh: false)
+    # SABR-era extraction can retain a minimal error record instead of raising.
+    # Such metadata cannot establish resume eligibility.
+    raise MetadataUnavailable.new if video.error_only? || video.unplayable_reason
+    !video.music_genre?
   rescue NotFoundException
     nil
+  rescue ex : MetadataUnavailable
+    raise ex
   rescue ex
     raise MetadataUnavailable.new(ex)
   end

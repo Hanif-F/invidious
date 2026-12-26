@@ -5,6 +5,9 @@ module Invidious::Routes::API::V1::Videos
     id = env.params.url["id"]
     raise ArgumentError.new("Invalid video ID") unless validate_video_id(id)
     video = get_video(id, region: env.params.query["region"]?)
+    if reason = video.unplayable_reason
+      raise InfoException.new(HTML.unescape(video.subreason || reason))
+    end
     JSON.parse(JSON.build { |json| Invidious::JSONify::APIv1.video(video, json, locale: env.get("preferences").as(Preferences).locale, proxy: true) })
   end
 

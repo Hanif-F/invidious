@@ -207,7 +207,12 @@ def check_music_playback(token, email, sid)
   end
   bulk = security_request("GET", path, bearer: token)
   check(JSON.parse(bulk.get("test_result").as(String))["positions"] == JSON.parse(%({"#{ordinary}":99,"#{empty}":99})), "Bulk positions regressed after cache eviction")
+  # Exercise the SABR-era minimal error record deterministically, without a
+  # request to YouTube for an invented video ID.
+  error_info = {"version" => JSON::Any.new(Video::SCHEMA_VERSION.to_i64), "reason" => JSON::Any.new("Fixture metadata unavailable")}
+  videos.insert(Video.new({id: cold, info: error_info, updated: Time.utc}))
   check(security_request("GET", "#{path}/#{cold}", bearer: token).response.status_code == 503, "Unclassified cold position was exposed when metadata failed")
+  check(positions.select(email, cold).not_nil![:resume_eligible].nil?, "Error-only metadata classified a cold position")
   check(security_request("PUT", "#{path}/#{cold}", bearer: token, body: %({"position":99})).response.status_code == 503, "Failed genre lookup acknowledged a save")
   check(positions.select(email, cold).not_nil![:position_seconds] == 42, "Failed lookup overwrote existing unclassified progress")
   puts "Music playback eligibility, web routes, legacy entries, cache eviction, and metadata failures passed"
