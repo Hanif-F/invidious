@@ -8,7 +8,9 @@ Watch and embed pages use the same Video.js controls for both playback engines. 
 
 The SABR player obtains its own player response in the browser. Requests go through the instance's `/proxy` route. Shaka uses SABR for on-demand video, can fall back to a DASH manifest and plays live manifests through the same proxy. This requires JavaScript. Disabling DASH in `disable_proxy` also disables SABR.
 
-Keep Companion configured for classic playback, downloads and server-side stream data. When Companion returns no streams, Invidious can render Shaka in place and try Companion again on reload. With no Companion configured, the server uses `/next` for metadata and redirects playable videos without streams to `quality=sabr`. Browser playback cannot supply the server's raw stream URLs.
+Keep Companion configured for classic playback, downloads and server-side stream data. When Companion returns no streams, Invidious can render Shaka in place and try Companion again on reload. With no Companion configured, the server uses `/next` for metadata and redirects playable on-demand videos without streams to `quality=sabr`. Browser playback cannot supply the server's raw stream URLs.
+
+For an active livestream, watch and embed pages switch to Shaka when the backend supplies no HLS manifest URL, even if it lists adaptive formats. This overrides a classic quality choice for that request only. The URL and saved preferences stay unchanged. Raw requests, playback errors and instances that disable DASH or livestreams skip this fallback. A supplied HLS URL is used without probing it for playback errors.
 
 The [Shaka adapter](../assets/js/player-shaka.js) passes the existing media element to upstream's loader and maps track choices, captions, previews, diagnostics and refresh to the shared controls. The shared player owns shortcuts, saved progress, clips and volume. Keep these integrations outside the SABR manifest parser, segment handlers and proxy when updating upstream. The [browser tests](../tests/frontend/shaka.test.cjs) use generated local media and synthetic YouTube responses.
 
@@ -58,7 +60,7 @@ picture-in-picture, audio-only playback and clip preview suspend docking.
 | `continue`, `continue_autoplay` | Next-video continuation and autoplay policy |
 | `listen`, `local` | Audio-only and instance proxy preference |
 | `quality`, `quality_dash`, `video_codec` | Playback mode, DASH resolution and DASH codec |
-| `quality_sabr` | Preferred SABR codec, one of `vp9`, `av1` or `h264` |
+| `quality_sabr` | Preferred SABR codec, one of `av1` (default), `vp9` or `h264` |
 | `quality_sabr_resolution` | `auto`, `best`, `worst` or a listed resolution such as `720p` |
 | `preferred_audio` | Initial audio choice: `original`, `original_stable`, or a supported language tag |
 | `speed` | Playback rate, optionally suffixed `x` |

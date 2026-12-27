@@ -2991,11 +2991,13 @@ async function waitForCodecPlayer(page, condition) {
 for (const engine of engines) {
     test(`${engine}: preferred video codec shares the playback category and saves without JavaScript`, async () => {
         const {page, context} = await pageFor(engine, {fixture:'settings-playback', route:'preferences?section=playback', width:1280, javascript:false});
-        const codec = page.getByLabel('Preferred video codec:', {exact:true});
+        const codec = page.getByLabel('Preferred DASH video codec:', {exact:true});
         assert.deepEqual(await codec.locator('option').allTextContents(), ['Auto', 'AV1', 'H.264']);
         assert.equal(await codec.inputValue(), 'auto');
         assert.equal(await codec.evaluate(el => el.form === document.getElementById('setting-quality').form), true);
-        assert.match(await page.locator('#setting-video_codec-help').textContent(), /DASH playback/);
+        assert.equal(await page.locator('#setting-video_codec-help').count(), 0);
+        assert.equal(await page.locator('#setting-quality_sabr').inputValue(), 'av1');
+        assert.equal(await codec.evaluate(el => el.compareDocumentPosition(document.getElementById('setting-quality_dash')) & Node.DOCUMENT_POSITION_FOLLOWING), 4);
         await codec.focus();
         assert.equal(await codec.evaluate(el => document.activeElement === el), true);
         await codec.selectOption('av1');

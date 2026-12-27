@@ -102,7 +102,7 @@ module Invidious::Videos
     preferred_audio = AudioPreferences.normalize(preferred_audio || CONFIG.default_user_preferences.preferred_audio)
     quality_sabr ||= CONFIG.default_user_preferences.quality_sabr
     # Only the codecs the SABR player knows; the value is printed in the page.
-    quality_sabr = "vp9" if !SABR_CODECS.includes?(quality_sabr)
+    quality_sabr = "av1" if !SABR_CODECS.includes?(quality_sabr)
     quality_sabr_resolution ||= CONFIG.default_user_preferences.quality_sabr_resolution
     quality_sabr_resolution = "auto" if !SABR_RESOLUTIONS.includes?(quality_sabr_resolution)
     related_videos ||= CONFIG.default_user_preferences.related_videos.to_unsafe

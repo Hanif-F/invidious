@@ -154,7 +154,7 @@ struct Video
   end
 
   def hls_manifest_url : String?
-    info.dig?("streamingData", "hlsManifestUrl").try &.as_s
+    info.dig?("streamingData", "hlsManifestUrl").try(&.as_s?).presence
   end
 
   def dash_manifest_url : String?
@@ -249,9 +249,21 @@ struct Video
     return !self.live_now || self.hls_manifest_url.nil?
   end
 
-  # Whether the classic DASH player can play this video on this instance
-  def dash_playable? : Bool
-    !CONFIG.disabled?("dash") && !self.no_backend_streams?
+  # Companion can report live adaptive formats without a usable classic
+  # source. Only the HLS manifest feeds the classic livestream player.
+  def needs_sabr_fallback?(params, config = CONFIG) : Bool
+    return false if params.raw || params.quality == "sabr" || config.disabled?("dash")
+    if live_now
+      return reason.nil? && !config.disabled?("livestreams") && hls_manifest_url.nil?
+    end
+    no_backend_streams?
+  end
+
+  # Avoid offering a retry that would immediately select SABR again.
+  def dash_playable?(config = CONFIG) : Bool
+    return false if config.disabled?("dash")
+    return !config.disabled?("livestreams") && !hls_manifest_url.nil? if live_now
+    !no_backend_streams?
   end
 
   def music : Array(VideoMusic)

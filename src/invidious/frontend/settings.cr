@@ -83,7 +83,6 @@ module Invidious::Frontend::Settings
 
   HINTS = {
     "seek_seconds"        => "preferences_seek_seconds_help",
-    "video_codec"         => "preferences_video_codec_help",
     "preferred_audio"     => "preferences_preferred_audio_help",
     "show_original_title" => "preferences_show_original_title_help",
     "search_privacy"      => "preferences_search_privacy_description",

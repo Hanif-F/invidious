@@ -12,7 +12,7 @@ module Invidious::WebPreferences
     "appearance"        => %w(dark_mode show_nick),
     "language"          => %w(locale region timezone),
     "browsing"          => %w(default_home feed_menu show_member_videos show_original_title search_privacy automatic_instance_redirect),
-    "playback"          => %w(preload autoplay continue continue_autoplay video_loop listen local quality quality_dash quality_sabr quality_sabr_resolution video_codec preferred_audio speed seek_seconds vr_mode annotations annotations_subscribed),
+    "playback"          => %w(preload autoplay continue continue_autoplay video_loop listen local quality video_codec quality_dash quality_sabr quality_sabr_resolution preferred_audio speed seek_seconds vr_mode annotations annotations_subscribed),
     "captions-comments" => %w(captions comments related_videos extend_desc),
     "library"           => %w(watch_history save_player_pos max_results sort latest_only unseen_only notifications_only default_playlist),
     "sponsorblock"      => %w(sponsorblock_enabled sponsorblock_modes sponsorblock_colors),

@@ -61,6 +61,8 @@ def check_codec_preferences
 end
 
 def check_sabr_preferences
+  raise "Unexpected SABR default" unless Preferences.from_json("{}").quality_sabr == "av1"
+  raise "Saved VP9 preference lost" unless Preferences.from_json(%({"quality_sabr":"vp9"})).quality_sabr == "vp9"
   stored = JSON.parse(%({"video_codec":"h264","quality_dash":"360p"})).as_h
   form = URI::Params.parse("quality=sabr&quality_sabr=av1&quality_sabr_resolution=720p")
   saved = Invidious::WebPreferences.apply("playback", form, stored, ["en-US"])
@@ -70,7 +72,7 @@ def check_sabr_preferences
   raise "Changed classic settings" unless {params.video_codec, params.quality_dash} == {"h264", "360p"}
   invalid = URI::Params.parse("quality_sabr=invalid&quality_sabr_resolution=999p")
   params = Invidious::Videos.process_video_params(invalid, prefs)
-  raise "Invalid SABR query accepted" unless {params.quality_sabr, params.quality_sabr_resolution} == {"vp9", "auto"}
+  raise "Invalid SABR query accepted" unless {params.quality_sabr, params.quality_sabr_resolution} == {"av1", "auto"}
   invalid.each do |key, value|
     begin
       Invidious::WebPreferences.apply("playback", URI::Params.parse("#{key}=#{value}"), saved, ["en-US"])

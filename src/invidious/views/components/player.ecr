@@ -3,7 +3,7 @@
     invidious_companion_check_id = invidious_companion_encrypt(video.id) if invidious_companion
     use_sabr = params.quality == "sabr"
     # Only the supported SABR codec preferences are passed on (the value can come from the query).
-    sabr_codec = Invidious::Videos::SABR_CODECS.includes?(params.quality_sabr) ? params.quality_sabr : "vp9"
+    sabr_codec = Invidious::Videos::SABR_CODECS.includes?(params.quality_sabr) ? params.quality_sabr : "av1"
 %>
 <% player_spoiler_date = Invidious::ChannelSpoilers.video_publication(video.info) %>
 <% player_title_hidden = Invidious::Frontend::ChannelSpoilers.hidden?(env, video.ucid, player_spoiler_date, :title) %>

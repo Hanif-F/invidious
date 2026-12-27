@@ -958,6 +958,11 @@ default_user_preferences:
   ## Default: auto
   #video_codec: auto
 
+  ## Preferred SABR video codec.
+  ## Accepted values: av1, vp9, h264
+  ## Default: av1
+  #quality_sabr: av1
+
   ## Preferred audio for DASH video and audio-only playback.
   ## Accepted values: original, original_stable, or a supported language tag
   ## (for example id, en, pt-BR). Missing choices fall back to regular original audio.
@@ -965,15 +970,15 @@ default_user_preferences:
   #preferred_audio: original
 
   ##
-  ## Default video quality.
+  ## Default playback mode.
   ##
-  ## Accepted values: dash, medium, small
+  ## Accepted values: dash, sabr, medium, small
   ## Default: dash
   ##
   #quality: dash
 
   ##
-  ## Default dash video quality.
+  ## Default DASH video quality.
   ##
   ## Note: this setting only takes effect if the
   ## 'quality' parameter is set to "dash".

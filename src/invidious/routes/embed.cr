@@ -211,14 +211,10 @@ module Invidious::Routes::Embed
       return Errors.error_template(404, InfoException.new("This video can't be played on this instance: no video stream is available."))
     end
 
-    # Without any stream from the backend (e.g. no Invidious companion), only
-    # the SABR player can play the video, as it fetches the streams itself.
-    # Raw requests need a backend stream, they are handled below.
-    if video.no_backend_streams? && params.quality != "sabr" && !params.raw && !CONFIG.disabled?("dash")
-      # With Invidious companion, a missing stream is a failed companion request
-      # (e.g. a timeout): render the SABR player without changing the URL, so a
-      # reload tries companion and the chosen player again.
-      if CONFIG.invidious_companion.present?
+    if video.needs_sabr_fallback?(params)
+      # Keep live fallback and transient Companion failures local to this
+      # request so reloading can retry the preferred player.
+      if video.live_now || CONFIG.invidious_companion.present?
         params.quality = "sabr"
       else
         env.params.query.delete_all("quality")
