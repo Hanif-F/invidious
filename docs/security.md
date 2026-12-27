@@ -37,6 +37,11 @@ remain readable before login. Other methods on those paths receive no exemption.
 JSON with `error: "login_required"` and `loginUrl`. See
 [configuration](configuration.md#private-instances-and-whitelist-access) for
 bootstrap and signed-integration exceptions and the Companion deployment boundary.
+The SABR proxy (`/proxy` and `/proxy/*`) accepts the same session cookies and
+bearer tokens as other media routes when login is required. It stays same-origin
+for browsers. Only routes covered by the CORS policy receive wildcard headers
+and unauthenticated, content-free preflight responses.
+
 Bot verification remains independent of account login; see
 [bot protection](bot-protection.md) and its [deployment checks](bot-protection-rollout.md).
 

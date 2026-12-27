@@ -255,7 +255,7 @@ end
 
 Kemal.config.powered_by_header = false
 add_handler FilteredCompressHandler.new
-add_handler APIHandler.new
+add_handler Invidious::HttpServer::CorsHandler.new
 add_handler Invidious::HttpServer::RequiredLoginHandler.new
 add_handler Invidious::HttpServer::BotProtectionHandler.new
 add_handler DisableAbusableAPIHandler.new

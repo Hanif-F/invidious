@@ -56,7 +56,7 @@ module Invidious::Authentication
   end
 
   def safe_login_return(value : String?) : String
-    destination = BotProtection.safe_return(value)
+    destination = Invidious::HttpServer::LocalRedirect.safe_return(value)
     return "/" if {"/login", "/signup"}.includes?(URI.parse(URI.decode(destination)).path)
     destination
   rescue

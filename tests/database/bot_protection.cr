@@ -174,7 +174,7 @@ check(PG_DB.query_one("SELECT count(*) FROM bot_protection_settings", as: Int64)
 check(!Protection.settings.enabled && Protection.settings.duration_hours == 12, "Unsafe install defaults")
 check(Protection.readiness.empty?, "Fixture configuration not ready: #{Protection.readiness}")
 
-server = HTTP::Server.new([Invidious::HttpServer::RequiredLoginHandler.new, Invidious::HttpServer::BotProtectionHandler.new, BotTestEndpoint.new])
+server = HTTP::Server.new([Invidious::HttpServer::CorsHandler.new, Invidious::HttpServer::RequiredLoginHandler.new, Invidious::HttpServer::BotProtectionHandler.new, BotTestEndpoint.new])
 address = server.bind_tcp("127.0.0.1", 0)
 spawn { server.listen }
 base = "http://127.0.0.1:#{address.port}"
@@ -368,6 +368,9 @@ begin
   sleep 1.05.seconds
   check(Protection.settings.enabled, "Settings cache exceeded one second")
   CONFIG.login_required = true
+  proxy = request(base, "/proxy/videoplayback", headers: HTTP::Headers{"Cookie" => "SID=sid-wingress", "Accept" => "text/html"})
+  check(proxy.status_code == 403 && JSON.parse(proxy.body).as_h.has_key?("error"), "SABR skipped bot verification or redirected to HTML")
+  check(!proxy.headers.has_key?("Access-Control-Allow-Origin"), "Verification challenge enabled SABR CORS")
   login_redirect = request(base, "/watch")
   check(login_redirect.status_code == 303 && login_redirect.headers["Location"].starts_with?("/login?"), "Bot challenge ran before required login")
   denied_api = request(base, "/api/v1/videos/test")

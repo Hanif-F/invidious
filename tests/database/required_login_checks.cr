@@ -75,7 +75,9 @@ def required_login_response(method, path, sid = nil, bearer = nil, body = "", co
   auth.next = assets
   assets.next = RequiredLoginTestEndpoint.new
   head = Kemal::HeadRequestHandler::INSTANCE
-  head.next = gate
+  cors = Invidious::HttpServer::CorsHandler.new
+  cors.next = gate
+  head.next = cors
   head.call(env)
   env.response.close unless env.response.closed?
   HTTP::Client::Response.from_io(IO::Memory.new(io.to_s), ignore_body: method == "HEAD")
@@ -188,12 +190,27 @@ def check_required_login
     check(login_assets.any? { |url| URI.parse(url).path == "/css/foundation.css" }, "Login did not use the shared stylesheet")
     login_assets.each do |url|
       asset = HTTP::Request.new("GET", url)
-      check(Invidious::HttpServer::BotProtectionHandler.local_asset?(asset), "Login asset is inaccessible: #{url}")
+      check(Invidious::HttpServer::RequestClassifier.local_asset?(asset), "Login asset is inaccessible: #{url}")
       check(required_login_response("GET", url).status_code == 200, "Real login asset is blocked: #{url}")
       head = required_login_response("HEAD", url)
       check(head.status_code == 200 && head.body.empty?, "Static HEAD contract failed: #{url}")
     end
-    check(!Invidious::HttpServer::BotProtectionHandler.local_asset?(HTTP::Request.new("GET", "/vi/test/a.jpg")), "Remote image treated as static asset")
+    check(!Invidious::HttpServer::RequestClassifier.local_asset?(HTTP::Request.new("GET", "/vi/test/a.jpg")), "Remote image treated as static asset")
+
+    {"/proxy", "/proxy/videoplayback"}.each do |path|
+      {"GET", "POST"}.each do |method|
+        denied = required_login_response(method, path)
+        check(denied.status_code == 401 && JSON.parse(denied.body)["error"] == "login_required", "SABR login failure was not JSON")
+        check(!denied.headers.has_key?("Access-Control-Allow-Origin"), "SABR login failure allowed CORS")
+        check(required_login_response(method, path, sid, "invalid").status_code == 401, "Invalid SABR bearer fell back to cookie")
+        check(required_login_response(method, path, sid).status_code == 200, "SABR rejected browser session")
+        accepted = required_login_response(method, path, bearer: token)
+        check(accepted.status_code == 200 && accepted.headers["X-Test-User"] == user.username, "SABR rejected bearer")
+        check(!accepted.headers.has_key?("Access-Control-Allow-Origin"), "SABR allowed CORS")
+      end
+      check(!required_login_response("OPTIONS", path).headers.has_key?("Access-Control-Allow-Origin"), "SABR allowed preflight")
+    end
+    check(required_login_response("GET", "/proxy-other", bearer: token).status_code == 303, "SABR classification leaked to another route")
 
     target = "/watch?v=test&list=PLtest&referer=%2Fsearch%3Fq%3Dhello"
     redirect = required_login_response("GET", target)

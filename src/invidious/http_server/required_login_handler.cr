@@ -18,13 +18,11 @@ class Invidious::HttpServer::RequiredLoginHandler < Kemal::Handler
 
   def call(env)
     return call_next(env) unless CONFIG.login_required
-    return call_next(env) if Invidious::HttpServer::BotProtectionHandler.local_asset?(env.request)
+    return call_next(env) if Invidious::HttpServer::RequestClassifier.local_asset?(env.request)
 
     env.response.login_protected = true
     Invidious::Authentication.no_store(env)
-    media_or_api = Invidious::HttpServer::BotProtectionHandler.media_or_api?(env.request.path)
-    # BotProtectionHandler provides content-free CORS preflight responses.
-    return call_next(env) if media_or_api && env.request.method == "OPTIONS"
+    media_or_api = Invidious::HttpServer::RequestClassifier.media_or_api?(env.request.path)
     return call_next(env) if self.class.exempt?(env.request)
 
     begin
@@ -37,8 +35,6 @@ class Invidious::HttpServer::RequiredLoginHandler < Kemal::Handler
     env.response.headers["X-Invidious-Login-Required"] = "1"
     login_url = Invidious::Authentication.login_url(env.request.resource)
     if media_or_api
-      env.response.headers["Access-Control-Allow-Origin"] = "*"
-      env.response.headers["Access-Control-Expose-Headers"] = "X-Invidious-Login-Required"
       env.response.status_code = 401
       env.response.content_type = "application/json"
       env.response.print({error: "login_required", loginUrl: login_url}.to_json)

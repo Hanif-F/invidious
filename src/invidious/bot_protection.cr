@@ -148,20 +148,7 @@ module Invidious::BotProtection
   # The return destination is strictly local. Reject encoded separators/control
   # characters as well as raw ones; never use an untrusted Referer or Host.
   def safe_return(value : String?) : String
-    return "/" unless value && value.bytesize <= 4096
-    decoded = value
-    3.times do
-      return "/" unless decoded.starts_with?('/') && !decoded.starts_with?("//") &&
-                        !decoded.includes?('\\') && !decoded.each_char.any? { |c| c.ord < 32 || c.ord == 127 }
-      next_value = URI.decode(decoded)
-      break if next_value == decoded
-      decoded = next_value
-    end
-    uri = URI.parse(value)
-    return "/" if uri.host || uri.scheme || uri.path == "/verify" || uri.path.starts_with?("/api/v1/verification")
-    value
-  rescue
-    "/"
+    Invidious::HttpServer::LocalRedirect.safe_return(value)
   end
 
   def challenge_url(destination : String = "/") : String
