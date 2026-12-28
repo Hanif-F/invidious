@@ -151,6 +151,29 @@ ul.vjs-menu-content::-webkit-scrollbar {
   order: 1;
 }
 
+/* Keep the hit area stationary from the first frame of a volume drag. */
+.video-js .vjs-volume-panel.vjs-volume-panel-horizontal {
+  --volume-width: clamp(7em, 15vw, 11em);
+  transition: none;
+}
+
+.video-js .vjs-volume-panel.vjs-volume-panel-horizontal:is(.vjs-hover, :active, .vjs-slider-active):not(.vjs-mute-toggle-only) {
+  width: calc(4em + var(--volume-width));
+  transition: none;
+}
+
+.video-js .vjs-volume-panel.vjs-volume-panel-horizontal .vjs-volume-control.vjs-volume-horizontal {
+  transition: opacity 0.1s;
+}
+
+.video-js .vjs-volume-panel.vjs-volume-panel-horizontal:is(.vjs-hover, :active, .vjs-slider-active) .vjs-volume-control.vjs-volume-horizontal {
+  width: var(--volume-width);
+}
+
+.video-js .vjs-volume-bar.vjs-slider-horizontal {
+  flex: 1;
+}
+
 .vjs-refresh-buffer {
   order: 2;
 }

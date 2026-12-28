@@ -276,6 +276,17 @@ var browserStorage = window.InvidiousStorage;
 var volumeStorageKey = 'invidious_player_volume';
 var initialVolume = 1;
 if (!isMobile()) {
+    // Keep Video.js controls, shortcuts and storage in slider units. Apply a
+    // quadratic taper only at the media boundary, including native volume reads.
+    const mediaVolume = player.volume.bind(player);
+    player.volume = function (level) {
+        if (level === undefined) return Math.sqrt(mediaVolume());
+        level = helpers.clamp(level, 0, 1);
+        mediaVolume(level * level);
+        // Video.js restores this value through player.volume() when unmuting.
+        if (level > 0) player.lastVolume_(level);
+    };
+
     var savedVolume = helpers.storage.get(volumeStorageKey);
     if (typeof savedVolume === 'number') initialVolume = savedVolume;
 }

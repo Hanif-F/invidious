@@ -3457,6 +3457,38 @@ for (const engine of engines) {
 }
 
 for (const engine of engines) {
+    test(`${engine}: volume slider opens at full width and maps slider position to gain`, async () => {
+        const {page} = await pageFor(engine, {realPlayer: true});
+        await page.emulateMedia({reducedMotion: 'no-preference'});
+        await page.waitForFunction(() => window.player && player.volume);
+        await page.evaluate(() => { player.muted(true); return player.play(); });
+        await page.evaluate(() => {
+            const bar = document.querySelector('.vjs-volume-bar');
+            document.querySelector('.vjs-mute-control').addEventListener('mouseenter', () => {
+                requestAnimationFrame(() => { window.firstWidth = bar.getBoundingClientRect().width; });
+            }, {once: true});
+        });
+        await page.locator('.vjs-mute-control').hover();
+        await page.waitForFunction(() => window.firstWidth > 0);
+        const bar = await page.locator('.vjs-volume-bar').boundingBox();
+        assert.ok(bar.width >= 100);
+        assert.equal(await page.evaluate(() => window.firstWidth), bar.width);
+        await page.mouse.move(bar.x + bar.width - 1, bar.y + bar.height / 2);
+        await page.mouse.down();
+        for (const level of [0.95, 0.75, 0.5, 0.25, 0, 1]) {
+            await page.mouse.move(bar.x + level * bar.width, bar.y + bar.height / 2);
+            const [position, gain] = await page.evaluate(() => [player.volume(), player.el().querySelector('video').volume]);
+            assert.ok(Math.abs(position - level) <= 1 / bar.width);
+            assert.ok(Math.abs(gain - position ** 2) < 1e-6);
+        }
+        await page.mouse.up();
+        await page.evaluate(() => { player.volume(.5); change_volume(.1); });
+        assert.equal(await page.evaluate(() => player.el().querySelector('video').volume), .36);
+        await page.evaluate(() => { player.volume(0); });
+        await page.locator('.vjs-mute-control').click();
+        assert.equal(await page.evaluate(() => player.volume()), .6);
+    });
+
     test(`${engine}: browser volume is local, ignores legacy values and preserves speed`, async () => {
         const {page, context, errors} = await pageFor(engine, {realPlayer: true,
             videoData: {params: {volume: 12}}, route: 'watch?v=2isYuQZMbdU&volume=8',
