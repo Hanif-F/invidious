@@ -157,6 +157,11 @@ ul.vjs-menu-content::-webkit-scrollbar {
   order: 4;
 }
 
+.video-js.vjs-live .vjs-control-bar > :is(.vjs-time-divider, .vjs-duration) {
+  display: none;
+}
+
+.vjs-seek-to-live-control,
 .vjs-playback-rate {
   order: 5;
 }

@@ -82,6 +82,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         page.on('console', message => { if (message.type() === 'error') t.diagnostic(message.text().slice(0, 300)); });
         const fixture = await sabrFixture();
         await page.addInitScript(session, {kind, formats:embed ? [] : fixture.formats});
+        let liveStart;
         await page.route('**/*', route => {
             const url = new URL(route.request().url());
             assert.equal(url.origin, 'https://invidious.test');
@@ -93,6 +94,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
                 if (kind === 'resume') html = html.replace('"playback_sync": false','"playback_sync": true')
                     .replace('"playback_position": null','"playback_position": 1.3').replace('"save_player_pos": false','"save_player_pos": true')
                     .replace('"skip_playback_position": true','"skip_playback_position": false').replace('data-preload="false"','data-preload="true"');
+                if (kind === 'live') html = html.replace('data-preload="false"', 'data-preload="true"');
                 if (kind === 'error') html = html.replace('data-dash-available="false"','data-dash-available="true"');
                 const preferred = {stable:'original_stable', dub:'id', region:'id-ID'}[kind];
                 if (preferred) html = html.replaceAll('"preferred_audio": "original"', '"preferred_audio": "'+preferred+'"');
@@ -107,6 +109,14 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             if (file.startsWith('/api/v1/sponsorblock/')) return route.fulfill({json:{segments:[{id:'promo',category:'sponsor',start:2,end:3}]}});
 
             if (file === '/proxy/videoplayback') return route.fulfill({contentType:'application/vnd.yt-ump',body:fixture.body});
+            if (file === '/d7-hls/manifest.m3u8') {
+                liveStart ??= Date.now();
+                const first = Math.min(30, Math.floor((Date.now() - liveStart) / 1000));
+                const segments = fs.readFileSync(path.join(media,'hls','live.m3u8'),'utf8').match(/#EXTINF:.*\nlive.*\.ts/g);
+                const body = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:' +
+                    first + '\n' + segments.slice(first, first + 40).join('\n') + '\n';
+                return route.fulfill({contentType:'application/x-mpegURL',body});
+            }
             if (file.startsWith('/d7-hls/')) return route.fulfill({
                 contentType:file.endsWith('m3u8')?'application/x-mpegURL':'video/mp2t',path:path.join(media,'hls',path.basename(file))});
             if (file.startsWith('/d5-media/')) {
@@ -129,8 +139,16 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             assert.deepEqual(errors, []);
             return;
         }
-        assert.equal(await page.evaluate(() => SABRPlayer.getPlayer()), null);
-        await page.locator('.sabr-click-to-play').click();
+        if (kind === 'live') {
+            await page.waitForFunction(() => player.readyState() >= 2 || document.querySelector('.sabr-error-display'));
+            assert.equal(await page.locator('.sabr-error-display').count(), 0);
+            assert.ok(await page.evaluate(() => player.paused() && !!player.shaka.metrics().track));
+            await page.locator('.vjs-big-play-button').click();
+            await page.waitForFunction(() => !player.paused() && player.hasStarted());
+        } else {
+            assert.equal(await page.evaluate(() => SABRPlayer.getPlayer()), null);
+            await page.locator('.sabr-click-to-play').click();
+        }
         if (kind === 'error') {
             const link = page.locator('.sabr-error-display a');
             assert.match(await link.getAttribute('href'), /quality=dash/);
@@ -158,7 +176,28 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             return;
         }
         if (kind === 'live') {
-            assert.ok(await page.evaluate(() => player.currentTime() > 0 && !!player.shaka.metrics().track));
+            const paused = await page.evaluate(() => player.currentTime());
+            await page.locator('.vjs-play-control').click();
+            await page.waitForFunction(time => player.currentTime() > time + 0.2, paused);
+            assert.ok(await page.evaluate(time => player.currentTime() < time + 2, paused));
+            const bar = page.locator('.vjs-progress-holder');
+            const box = await bar.boundingBox();
+            await bar.click({position:{x:box.width / 3, y:box.height / 2}});
+            await page.waitForFunction(() => !player.seeking() && !player.paused() && player.currentTime() < 20);
+            await page.evaluate(() => player.pause());
+            const behind = await page.evaluate(() => ({time:player.currentTime(), end:player.seekable().end(0)}));
+            await page.waitForFunction(end => player.seekable().end(0) > end + 1, behind.end);
+            await page.locator('.vjs-play-control').click();
+            await page.waitForFunction(time => player.currentTime() > time + 0.2, behind.time);
+            assert.ok(await page.evaluate(time => player.currentTime() < time + 2, behind.time));
+            const live = page.locator('.vjs-seek-to-live-control');
+            const gear = await page.locator('.vjs-desktop-settings').boundingBox();
+            const button = await live.boundingBox();
+            assert.ok(Math.abs(button.x + button.width - gear.x) < 2);
+            await page.evaluate(() => player.pause());
+            await live.click();
+            await page.waitForFunction(() => !player.seeking() && !player.paused() &&
+                Math.abs(player.currentTime() - SABRPlayer.getPlayer().seekRange().end) < 2);
             assert.deepEqual(errors, []);
             return;
         }

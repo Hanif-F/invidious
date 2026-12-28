@@ -42,6 +42,7 @@ var options = {
             'Spacer',
             ...(player_data.use_sabr || (video_data.params.quality === 'dash' && !video_data.params.listen) ? [] : ['audioTrackButton','qualitySelector']),
             'playbackRateMenuButton',
+            'seekToLive',
             'fullscreenToggle'
         ]
     },
@@ -254,6 +255,9 @@ refreshButton.addClass('vjs-refresh-buffer');
 refreshButton.controlText(player_data.refresh_buffer);
 refreshButton.on('click', player.refreshBuffer);
 var controlBar = player.getChild('controlBar');
+controlBar.getChild('seekToLive').on('click', function () {
+    if (player.paused()) player.play();
+});
 controlBar.addChild(refreshButton, {}, controlBar.children().indexOf(controlBar.getChild('Spacer')) + 1);
 
 player.on('error', function () {
@@ -977,7 +981,10 @@ function remove_all_video_times() {
 
 function set_time_percent(percent) {
     const duration = player.duration();
-    const newTime = duration * (percent / 100);
+    const tracker = player.liveTracker;
+    const newTime = tracker && tracker.isLive()
+        ? tracker.seekableStart() + tracker.liveWindow() * (percent / 100)
+        : duration * (percent / 100);
     player.currentTime(newTime);
 }
 

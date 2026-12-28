@@ -16,6 +16,16 @@ window.InvidiousShaka = (function () {
         player.addClass('iv-shaka');
         const bridge = player.shaka = {qualityOptions, audioOptions, refresh, thumbnails, metrics};
 
+        // Shaka attaches MediaSource directly. With an empty Video.js source
+        // cache, play() would wait forever for another loadstart on resume.
+        player.currentSrc = () => media.currentSrc;
+        // MSE can expose buffered data outside the sliding DVR window, or
+        // beyond the presentation delay Shaka uses for safe live playback.
+        player.seekable = function () {
+            const range = engine && engine.isLive() && engine.seekRange();
+            return range && range.end > range.start
+                ? videojs.createTimeRanges(range.start, range.end) : media.seekable;
+        };
         // A timestamp, saved position or clip can seek before Shaka has
         // attached its MediaSource. Apply the last request after its start seek.
         const seek = player.currentTime, play = player.play;

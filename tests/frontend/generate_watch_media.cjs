@@ -18,9 +18,12 @@ manifest=manifest.replace(/(<AdaptationSet[^>]*contentType="audio"[^>]*>)/g,tag=
 fs.writeFileSync(path.join(directory,'manifest.mpd'),manifest);
 // S15 exercises real HLS decoding and opaque segment-query preservation too.
 const hls=path.join(directory,'hls');fs.mkdirSync(hls,{recursive:true});
-ffmpeg(['-f','lavfi','-i','color=c=0x303a53:s=320x180:r=12','-f','lavfi','-i','sine=frequency=330:sample_rate=48000','-t','4',
-    '-c:v','libx264','-g','12','-keyint_min','12','-sc_threshold','0','-c:a','aac','-b:a','64k',
-    '-f','hls','-hls_time','1','-hls_playlist_type','vod','-hls_segment_filename',path.join(hls,'segment%02d.ts'),path.join(hls,'manifest.m3u8')]);
+// The longer recording supplies a sliding 40-second window for Shaka's live tests.
+for (const [duration,prefix,playlist] of [['4','segment','manifest.m3u8'],['70','live','live.m3u8']]) {
+    ffmpeg(['-f','lavfi','-i','color=c=0x303a53:s=320x180:r=12','-f','lavfi','-i','sine=frequency=330:sample_rate=48000','-t',duration,
+        '-c:v','libx264','-g','12','-keyint_min','12','-sc_threshold','0','-c:a','aac','-b:a','64k',
+        '-f','hls','-hls_time','1','-hls_playlist_type','vod','-hls_segment_filename',path.join(hls,prefix+'%02d.ts'),path.join(hls,playlist)]);
+}
 const hlsSource=fs.readFileSync(path.join(hls,'manifest.m3u8'),'utf8').replace(/^(segment\d+\.ts)$/gm,'/d7-hls/$1?opaque=segment%2Btoken%3D&keep=1');
 fs.writeFileSync(path.join(hls,'manifest.m3u8'),hlsSource);
 console.log('Generated progressive/clip media, AAC audio, two-quality/three-audio DASH and opaque-query HLS fixtures.');
