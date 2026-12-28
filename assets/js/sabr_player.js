@@ -1414,6 +1414,42 @@ var SABRPlayer = (function () {
     if (handled) e.preventDefault();
   }
 
+  // Snapshot before loadVideo resets ABR and detaches the source. Manual
+  // refresh, codec changes and server reloads share the same restoration path.
+  function getReloadOptions() {
+    var next = Object.assign({}, currentLoadOptions);
+    if (next.loopStart === undefined) next.loopStart = next.startTime;
+    if (loadedVideoId === null || !player || !videoElement) return next;
+
+    next.volume = videoElement.volume;
+    next.muted = videoElement.muted;
+    next.loop = videoElement.loop;
+    // The Video.js bridge records the requested speed in the load options.
+    // Standalone Shaka owns its rate and text tracks directly.
+    if (!next.mediaElement) {
+      var rate = player.getPlaybackRate();
+      if (rate > 0) next.speed = rate;
+      var text = player.getTextTracks().find(function (t) { return t.active; });
+      next.preferredCaptions = text ? [text.label || text.language] : [];
+    }
+
+    var active = player.getVariantTracks().find(function (t) { return t.active; });
+    var manual = !player.getConfiguration().abr.enabled && active;
+    if (next.listen) {
+      next.audioRate = manual ? active.audioBandwidth || active.bandwidth : undefined;
+    } else {
+      next.qualityPreference = manual && active.height ? String(active.height) : 'auto';
+    }
+    if (active) {
+      next.audioSelection = {
+        videoId: currentVideoId, language: active.language || '',
+        role: (active.audioRoles && active.audioRoles[0]) || '',
+        label: active.label || '', channelCount: active.channelsCount || 0
+      };
+    }
+    return next;
+  }
+
   function wireSabrStream(loadFn) {
     if (!sabrStream) return;
     // A reload request (or backoff notice) from a stream that a newer load replaced
@@ -1465,50 +1501,12 @@ var SABRPlayer = (function () {
       playbackWebPoToken = null;
       coldStartToken = null;
       try { BotguardService.dispose(); } catch (e) {}
-      var reloadOptions = Object.assign({}, currentLoadOptions || {});
-      // The excerpt's own start (start=...) stays the loop start
-      if (reloadOptions.loopStart === undefined) reloadOptions.loopStart = reloadOptions.startTime;
+      var reloadOptions = getReloadOptions();
       if (resumeAt !== undefined) reloadOptions.startTime = resumeAt;
-      // A server-requested reload resumes at the same position, in the same play/pause
-      // state, loop and speed (the user may have changed them since the page loaded).
-      // Before playback has started, the video is paused because nothing called play()
-      // yet: keep the requested autoplay instead of treating it as a user pause.
+      // Before first play, retain the original autoplay request.
       if (hasPlayed) {
         reloadOptions.startPaused = wasPaused;
         reloadOptions.autoplay = !wasPaused;
-      }
-      // Before the load completed, the player hasn't applied the requested settings
-      // yet (quality, audio track, loop, speed): keep the copied options then.
-      var loaded = loadedVideoId !== null;
-      // Keep the quality mode the viewer may have changed in the menu: Auto, or the
-      // resolution picked (the closest one at or below it if it's gone)
-      if (loaded && player && !(currentLoadOptions && currentLoadOptions.listen)) {
-        var activeTrack = player.getVariantTracks().find(function (t) { return t.active; });
-        if (player.getConfiguration().abr.enabled) reloadOptions.qualityPreference = 'auto';
-        else if (activeTrack && activeTrack.height) reloadOptions.qualityPreference = String(activeTrack.height);
-      }
-      // ...and the audio track (e.g. a dub chosen in the audio menu)
-      var activeAudio = loaded && player && player.getVariantTracks().find(function (t) { return t.active; });
-      if (activeAudio) {
-        reloadOptions.audioSelection = {
-          videoId: currentVideoId,
-          language: activeAudio.language || '',
-          role: (activeAudio.audioRoles && activeAudio.audioRoles[0]) || '',
-          label: activeAudio.label || '',
-          channelCount: activeAudio.channelsCount || 0
-        };
-      }
-      if (loaded && videoElement) {
-        // The volume and captions the viewer may have changed since the load,
-        // instead of the ones the page asked for (volume=, subtitles=)
-        reloadOptions.volume = videoElement.volume;
-        var activeText = player && player.getTextTracks().find(function (t) { return t.active; });
-        reloadOptions.preferredCaptions = activeText ? [activeText.label || activeText.language] : [];
-        reloadOptions.loop = videoElement.loop;
-        // Shaka sets the element's rate to 0 while buffering: read the rate it
-        // restores afterwards, and keep the previous speed if it has none
-        var rate = player && typeof player.getPlaybackRate === 'function' ? player.getPlaybackRate() : videoElement.playbackRate;
-        if (rate > 0) reloadOptions.speed = rate;
       }
       if (currentVideoId && loadFn) {
         loadFn(currentVideoId, shakaContainer, reloadOptions).catch(function (e) {
@@ -1559,6 +1557,7 @@ var SABRPlayer = (function () {
 
   function applyPlaybackSettings(options) {
     if (typeof options.volume === 'number' && isFinite(options.volume)) videoElement.volume = options.volume;
+    if (typeof options.muted === 'boolean') videoElement.muted = options.muted;
     var speed = Number(options.speed);
     // Shaka drives the media element's rate (0 while buffering), so go through it.
     if (isFinite(speed) && speed > 0 && speed !== player.getPlaybackRate()) {
@@ -1855,8 +1854,20 @@ var SABRPlayer = (function () {
         applyQualityPreference(options.qualityPreference);
         if (!options.mediaElement) applyCaptionPreference(options.preferredCaptions);
       }
+      if (options.listen && options.audioRate) {
+        var variants = player.getVariantTracks();
+        var active = variants.find(function (t) { return t.active; });
+        var match = active && variants.find(function (t) {
+          return t.language === active.language && t.label === active.label &&
+            (t.audioBandwidth || t.bandwidth) === options.audioRate;
+        });
+        if (match) {
+          player.configure('abr.enabled', false);
+          if (!match.active) player.selectVariantTrack(match, true);
+        }
+      }
       if (options.onMediaLoaded) {
-        options.onMediaLoaded(player, buildCaptions(videoInfo), buildStoryboards(videoInfo), streamingData.adaptive_formats || []);
+        options.onMediaLoaded(player, buildCaptions(videoInfo), buildStoryboards(videoInfo), streamingData.adaptive_formats || [], options);
       }
       loadedVideoId = videoId;
       loadedDuration = isActiveLive ? 0 : duration;
@@ -1914,6 +1925,7 @@ var SABRPlayer = (function () {
 
   return {
     loadVideo: loadVideo,
+    getReloadOptions: getReloadOptions,
     dispose: dispose,
     getPlayer: getPlayerInstance,
     getVideoElement: getVideoElement,

@@ -70,7 +70,7 @@ function session({formats, kind}) {
 }
 
 for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split(',')) {
-    for (const kind of ['watch', 'embed', 'mobile', 'audio', 'clip', 'live', 'error', 'resume', 'stable', 'dub', 'region', 'transcript']) test(name + ' Shaka ' + kind, async t => {
+    for (const kind of ['watch', 'embed', 'mobile', 'audio', 'clip', 'live', 'short-live', 'error', 'resume', 'stable', 'dub', 'region', 'transcript']) test(name + ' Shaka ' + kind, async t => {
         const browser = await playwright[name].launch();
         t.after(() => browser.close());
         const mobile = kind === 'mobile';
@@ -81,7 +81,8 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         page.on('pageerror', e => errors.push(e.message));
         page.on('console', message => { if (message.type() === 'error') t.diagnostic(message.text().slice(0, 300)); });
         const fixture = await sabrFixture();
-        await page.addInitScript(session, {kind, formats:embed ? [] : fixture.formats});
+        const shortLive = kind === 'short-live';
+        await page.addInitScript(session, {kind: shortLive ? 'live' : kind, formats:embed ? [] : fixture.formats});
         let liveStart;
         await page.route('**/*', route => {
             const url = new URL(route.request().url());
@@ -94,7 +95,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
                 if (kind === 'resume') html = html.replace('"playback_sync": false','"playback_sync": true')
                     .replace('"playback_position": null','"playback_position": 1.3').replace('"save_player_pos": false','"save_player_pos": true')
                     .replace('"skip_playback_position": true','"skip_playback_position": false').replace('data-preload="false"','data-preload="true"');
-                if (kind === 'live') html = html.replace('data-preload="false"', 'data-preload="true"');
+                if (kind === 'live' || shortLive) html = html.replace('data-preload="false"', 'data-preload="true"');
                 if (kind === 'error') html = html.replace('data-dash-available="false"','data-dash-available="true"');
                 const preferred = {stable:'original_stable', dub:'id', region:'id-ID'}[kind];
                 if (preferred) html = html.replaceAll('"preferred_audio": "original"', '"preferred_audio": "'+preferred+'"');
@@ -114,7 +115,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
                 const first = Math.min(30, Math.floor((Date.now() - liveStart) / 1000));
                 const segments = fs.readFileSync(path.join(media,'hls','live.m3u8'),'utf8').match(/#EXTINF:.*\nlive.*\.ts/g);
                 const body = '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-MEDIA-SEQUENCE:' +
-                    first + '\n' + segments.slice(first, first + 40).join('\n') + '\n';
+                    first + '\n' + segments.slice(first, first + (shortLive ? 12 : 40)).join('\n') + '\n';
                 return route.fulfill({contentType:'application/x-mpegURL',body});
             }
             if (file.startsWith('/d7-hls/')) return route.fulfill({
@@ -139,7 +140,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             assert.deepEqual(errors, []);
             return;
         }
-        if (kind === 'live') {
+        if (kind === 'live' || shortLive) {
             await page.waitForFunction(() => player.readyState() >= 2 || document.querySelector('.sabr-error-display'));
             assert.equal(await page.locator('.sabr-error-display').count(), 0);
             assert.ok(await page.evaluate(() => player.paused() && !!player.shaka.metrics().track));
@@ -175,15 +176,32 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             assert.deepEqual(errors, []);
             return;
         }
+        if (shortLive) {
+            const bar = page.locator('.vjs-progress-holder');
+            const live = page.locator('.vjs-seek-to-live-control');
+            assert.ok(await bar.isVisible() && await live.isVisible());
+            const box = await bar.boundingBox();
+            await bar.click({position:{x:box.width / 3, y:box.height / 2}});
+            await page.waitForFunction(() => !player.seeking() && player.currentTime() < player.seekable().end(0) - 3);
+            await live.click();
+            await page.waitForFunction(() => !player.paused() && Math.abs(player.currentTime() - player.seekable().end(0)) < 2);
+            assert.deepEqual(errors, []);
+            return;
+        }
         if (kind === 'live') {
+            await page.waitForFunction(() => player.seekable().end(0) - player.currentTime() > 5.5);
             const paused = await page.evaluate(() => player.currentTime());
+            // Wake controls after the inactivity timeout. Video.js ignores the first mousemove.
+            await page.locator('.video-js').hover({position:{x:50, y:50}});
+            await page.locator('.video-js').hover({position:{x:100, y:80}});
             await page.locator('.vjs-play-control').click();
             await page.waitForFunction(time => player.currentTime() > time + 0.2, paused);
             assert.ok(await page.evaluate(time => player.currentTime() < time + 2, paused));
+            assert.equal(await page.evaluate(() => player.liveTracker.atLiveEdge()), false);
             const bar = page.locator('.vjs-progress-holder');
             const box = await bar.boundingBox();
             await bar.click({position:{x:box.width / 3, y:box.height / 2}});
-            await page.waitForFunction(() => !player.seeking() && !player.paused() && player.currentTime() < 20);
+            await page.waitForFunction(() => !player.seeking() && !player.paused() && player.currentTime() < player.seekable().end(0) - 15);
             await page.evaluate(() => player.pause());
             const behind = await page.evaluate(() => ({time:player.currentTime(), end:player.seekable().end(0)}));
             await page.waitForFunction(end => player.seekable().end(0) > end + 1, behind.end);
@@ -210,6 +228,18 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         if (kind === 'audio') {
             assert.equal(await page.evaluate(() => SABRPlayer.getPlayer().getVariantTracks().some(t => t.height)), false);
             assert.equal(await page.evaluate(() => player.shaka.audioOptions().length), 3);
+            const selected = await page.evaluate(async () => {
+                const manual = player.shaka.qualityOptions()[1];
+                manual.select();
+                await player.refreshBuffer();
+                return [manual.primary, player.shaka.qualityOptions().find(q => q.selected).primary];
+            });
+            assert.equal(selected[1], selected[0]);
+            await page.evaluate(async () => {
+                player.shaka.qualityOptions()[0].select();
+                await player.refreshBuffer();
+            });
+            assert.ok(await page.evaluate(() => player.shaka.qualityOptions()[0].selected));
             assert.deepEqual(errors, []);
             return;
         }
@@ -261,7 +291,12 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             player.textTracks()[0].mode = 'showing';
         });
         await page.waitForFunction(() => player.textTracks()[0].cues?.length && player.shaka.qualityOptions()[1].selected);
-        await page.evaluate(() => player.refreshBuffer());
+        await page.evaluate(async () => {
+            const refreshing = player.refreshBuffer();
+            player.playbackRate(1.25);
+            await refreshing;
+        });
+        await page.waitForFunction(() => document.querySelector('video').playbackRate === 1.5);
         await page.waitForFunction(() => player.currentTime() > 0.8 && player.textTracks()[0]?.mode === 'showing');
         assert.equal(await page.evaluate(() => player.shaka.audioOptions().some(a => a.selected && a.primary.includes('Indonesian'))),true);
         assert.deepEqual(await page.evaluate(() => [player.volume(), player.playbackRate(), player.paused()]), [0.42,1.5,true]);

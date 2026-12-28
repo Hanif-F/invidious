@@ -10,7 +10,7 @@ window.InvidiousShaka = (function () {
         const media = player.tech({IWillNotUseThisInPlugins: true}).el();
         const menus = window.InvidiousStreamMenus;
         const params = video.params;
-        let engine, options, refreshing, pendingPlay = false, pendingSeek;
+        let engine, refreshing, pendingPlay = false, pendingSeek;
         let captionTracks = [], codecs = [];
         player.el().appendChild(container);
         player.addClass('iv-shaka');
@@ -46,21 +46,20 @@ window.InvidiousShaka = (function () {
         };
         // Shaka can set the element rate to zero while buffering. Keep the
         // user's choice stable across those events and manifest reloads.
-        let speed = params.speed || 1;
+        let options = {speed: params.speed || 1};
         player.playbackRate = function (value) {
-            if (value === undefined) return speed;
+            if (value === undefined) return options.speed;
             if (!Number.isFinite(value) || value <= 0) return;
-            speed = value;
-            if (options) options.speed = speed;
-            if (engine) engine.trickPlay(speed);
-            else media.playbackRate = speed;
+            options.speed = value;
+            if (engine) engine.trickPlay(value);
+            else media.playbackRate = value;
             player.trigger('ratechange');
         };
         window.SABRPagePlayer = {hasPendingPlay: () => pendingPlay, attach: function () {}};
 
         configure = function (settings) {
+            settings.speed = options.speed;
             options = settings;
-            settings.speed = speed;
             settings.mediaElement = media;
             settings.controls = false; // only one keyboard handler and control bar
             settings.onPlayerCreated = observeRequests;
@@ -105,9 +104,14 @@ window.InvidiousShaka = (function () {
             });
         }
 
-        function loaded(instance, captions, boards, formats) {
+        function loaded(instance, captions, boards, formats, settings) {
             if (player.isDisposed()) return;
             engine = instance;
+            // Like a normal source refresh, restore the snapshot applied by
+            // the loader, even if the rate changed while it was fetching.
+            const previousRate = options.speed;
+            options = settings;
+            if (previousRate !== options.speed) player.trigger('ratechange');
             if (pendingSeek !== undefined) {
                 const target = pendingSeek;
                 pendingSeek = undefined;
@@ -243,21 +247,15 @@ window.InvidiousShaka = (function () {
                 return;
             }
             refreshing = true;
-            const active = engine.getVariantTracks().find(t => t.active);
-            const auto = engine.getConfiguration().abr.enabled;
-            const next = Object.assign({}, options, {
-                startTime: player.currentTime(), autoplay: !player.paused() || !!player.error(),
-                speed: player.playbackRate(), volume: player.volume(), loop: player.loop(),
-                codecPreference: family || options.codecPreference,
-                qualityPreference: !auto && active && active.height ? String(active.height) : 'auto'
-            });
-            if (active) next.audioSelection = {videoId: video.id, language: active.language || '',
-                label: active.label || '', role: (active.audioRoles || [])[0] || '', channelCount: active.channelsCount || 0};
-            container.querySelectorAll('.sabr-error-display').forEach(el => el.remove());
-            player.error(null);
             try {
+                const next = SABRPlayer.getReloadOptions();
+                next.startTime = player.currentTime();
+                next.autoplay = !player.paused() || !!player.error();
+                next.startPaused = !next.autoplay;
+                if (family) next.codecPreference = family;
+                container.querySelectorAll('.sabr-error-display').forEach(el => el.remove());
+                player.error(null);
                 await SABRPlayer.loadVideo(video.id, container, next);
-                options = next;
             } catch (error) {
                 if (!player.isDisposed()) container.appendChild(SABRPlayer.createErrorDisplay([error.message]));
             } finally { refreshing = false; }

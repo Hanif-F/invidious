@@ -54,6 +54,10 @@ var options = {
     }
 };
 
+// Shaka exposes a safe seek range even on broadcasts shorter than the
+// default 30-second Video.js tracking threshold.
+if (player_data.use_sabr) options.liveTracker = {trackingThreshold: 1, liveTolerance: 5};
+
 if (player_data.aspect_ratio) {
     options.aspectRatio = player_data.aspect_ratio;
 }
