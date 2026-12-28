@@ -8,6 +8,7 @@
         var overlay = player.getChild('TouchOverlay');
         if (!overlay) return;
         var root = player.el(), labels = player_data.mobile_labels;
+        var darken = window.InvidiousPlayerInterface.darkenControl(root);
         root.classList.add('invidious-mobile');
         var bar = player.getChild('controlBar');
         var Button = videojs.getComponent('Button');
@@ -83,6 +84,7 @@
         function overview() {
             view(labels.settings);
             row(player_data.refresh_buffer, '', function () { panel.close(); player.refreshBuffer(); });
+            if (darken) content.append(darken);
             var qualityOptions = player.playback.qualityOptions(true);
             if (qualityOptions.length) row(labels.quality, player.playback.selectedQualityText(qualityOptions), function () { choices(labels.quality, qualityOptions); });
             var audioOptions = player.playback.audioOptions(true);
@@ -146,6 +148,7 @@
         });
         function refresh() {
             if (panel.open && !borrowed) {
+                if (darken && darken.contains(document.activeElement)) return;
                 var index = Array.from(content.children).indexOf(document.activeElement);
                 overview();
                 if (content.children[index]) content.children[index].focus();

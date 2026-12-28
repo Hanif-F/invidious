@@ -2811,6 +2811,74 @@ for (const engine of engines) {
 }
 
 for (const engine of engines) {
+    test(`${engine}: audio-only playback hides video darkening`, async () => {
+        const {page, context, errors} = await pageFor(engine, {
+            fixture:'watch-single', realPlayer:true, videoData:{params:{listen:true}}
+        });
+        await page.evaluate(() => { player.hasStarted(true); player.userActive(true); });
+        await page.locator('.vjs-desktop-settings').click();
+        await page.getByRole('menuitem', {name:'Advanced', exact:true}).click();
+        assert.equal(await page.locator('.player-darken').count(), 0);
+        assert.deepEqual(errors, []);
+        await context.close();
+    });
+
+    for (const touch of [false, true]) test(`${engine}: temporary video darkening on ${touch ? 'mobile' : 'desktop'}`, async () => {
+        const {page, context, errors, preferenceWrites} = await pageFor(engine, {
+            fixture:'watch-single', realPlayer:true, touch, width:touch ? 390 : 1280, height:844
+        });
+        const slider = page.getByRole('slider', {name:'Darken video'});
+        const filter = () => page.locator('video.vjs-tech').evaluate(video => getComputedStyle(video).filter);
+        async function openSettings() {
+            await page.evaluate(() => { player.hasStarted(true); player.userActive(true); });
+            await page.locator(touch ? '.vjs-mobile-settings' : '.vjs-desktop-settings').click();
+            if (!touch) await page.getByRole('menuitem', {name:'Advanced', exact:true}).click();
+        }
+        await openSettings();
+        assert.equal(await slider.inputValue(), '0');
+        assert.equal(await filter(), 'none');
+        await slider.press('End');
+        assert.equal(await slider.getAttribute('aria-valuetext'), '90%');
+        assert.equal(await filter(), 'brightness(0.1)');
+        await slider.press('ArrowLeft');
+        assert.equal(await slider.inputValue(), '89');
+        await slider.press('Home');
+        assert.equal(await filter(), 'none');
+        if (touch) await slider.tap();
+        else await slider.click();
+        const level = await slider.inputValue();
+        assert.ok(Number(level) > 0 && Number(level) < 90);
+        await slider.press('Escape');
+        await page.evaluate(() => { player.currentTime(1); player.refreshBuffer(); player.trigger('fullscreenchange'); });
+        await page.waitForFunction(() => player.readyState() >= 2 && !player.seeking());
+        await openSettings();
+        assert.equal(await slider.inputValue(), level);
+        assert.equal(await filter(), 'brightness(' + (100 - Number(level)) / 100 + ')');
+        assert.ok(await page.locator('.video-js, .vjs-control-bar, .vjs-text-track-display').evaluateAll(
+            elements => elements.every(el => getComputedStyle(el).filter === 'none')));
+        assert.deepEqual(preferenceWrites, []);
+        await page.evaluate(() => {
+            window.dispatchEvent(new PageTransitionEvent('pagehide', {persisted:true}));
+            window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true}));
+        });
+        assert.equal(await filter(), 'none');
+        if (await slider.isVisible()) await slider.press('Escape');
+        await openSettings();
+        assert.equal(await slider.inputValue(), '0');
+        await slider.press('End');
+        await page.reload();
+        await openSettings();
+        assert.equal(await slider.inputValue(), '0');
+        assert.equal(await filter(), 'none');
+        await slider.press('End');
+        await page.goto('https://invidious.test/watch?v=abcdefghijk');
+        assert.equal(await filter(), 'none');
+        await page.goBack();
+        assert.equal(await filter(), 'none');
+        assert.deepEqual(errors, []);
+        await context.close();
+    });
+
     test(`${engine}: mobile accumulated seeking commits once and restores playback`, async () => {
         const {page, context, errors} = await pageFor(engine, {fixture:'embed-mobile',route:'embed/2isYuQZMbdU',realPlayer: true, touch: true, width: 390, height: 844});
         await page.evaluate(() => { player.muted(true); player.play(); });

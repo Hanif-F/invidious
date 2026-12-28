@@ -206,6 +206,11 @@ across videos and sessions in the current browser profile. Automatic mini player
 is an optional Advanced player setting, disabled by default, and docks from
 1100 CSS px. Replay chat and other utility sections stay in place during docking.
 
+**Darken video** reduces picture brightness by up to 90% while keeping player
+controls and caption overlays readable. Find it under Settings → Advanced on
+desktop or directly in Settings on mobile. Leaving or reloading the page resets
+the slider to 0%. Audio-only playback hides the slider.
+
 Transcript follows inside its own scrolling region. Manual interaction/search disables following until explicitly re-enabled.
 
 ## Diagnostics

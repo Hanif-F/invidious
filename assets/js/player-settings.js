@@ -11,7 +11,29 @@
         svg.setAttribute('fill','none'); svg.setAttribute('stroke','currentColor'); svg.setAttribute('stroke-width','2'); svg.setAttribute('stroke-linecap','round'); svg.setAttribute('stroke-linejoin','round');
         var use = document.createElementNS(svg.namespaceURI,'use'); use.setAttribute('href',(data.icon_sprite || '/icons/lucide.svg')+'#'+name); svg.append(use); return svg;
     }
-    window.InvidiousPlayerInterface = {icon:icon};
+    // Keep one range per player, even when the settings view is rebuilt.
+    function darkenControl(root) {
+        if (video_data.params.listen) return null;
+        var label = document.createElement('label'), range = document.createElement('input'), value = document.createElement('span');
+        label.className = 'player-darken';
+        value.setAttribute('aria-hidden','true');
+        range.type = 'range'; range.min = '0'; range.max = '90'; range.step = '1';
+        range.autocomplete = 'off';
+        label.append((data.interface_labels || {}).darken_video || 'Darken video',value,range);
+        function update() {
+            value.textContent = range.value + '%';
+            range.setAttribute('aria-valuetext',value.textContent);
+            if (range.valueAsNumber) root.style.setProperty('--video-filter','brightness(' + (100 - range.valueAsNumber) + '%)');
+            else root.style.removeProperty('--video-filter');
+        }
+        function reset() { range.value = '0'; update(); }
+        reset();
+        range.addEventListener('input',update);
+        window.addEventListener('pagehide',reset);
+        player.one('dispose',function () { window.removeEventListener('pagehide',reset); reset(); });
+        return label;
+    }
+    window.InvidiousPlayerInterface = {icon:icon,darkenControl:darkenControl};
     if (typeof isMobile === 'function' && isMobile()) return;
     player.ready(function () {
         if (video_data.params.controls === false) return;
@@ -19,6 +41,7 @@
         var PiP = videojs.getComponent('PictureInPictureToggle');
         if (PiP && document.pictureInPictureEnabled && !video_data.params.listen && !bar.getChild('pictureInPictureToggle')) bar.addChild(new PiP(player),{},bar.children().indexOf(bar.getChild('fullscreenToggle')));
         var storage = window.InvidiousStorage, life = new AbortController(), active = true, disposed = false, route = 'main', queued = null;
+        var darken = darkenControl(root);
         if (player.invidiousDockEnabled === undefined) player.invidiousDockEnabled = storage.local.get('player_dock_enabled') === true;
         var gear = new (videojs.getComponent('Button'))(player);
         gear.addClass('vjs-desktop-settings'); gear.controlText(labels.settings); gear.el().setAttribute('aria-haspopup','dialog'); gear.el().setAttribute('aria-expanded','false');
@@ -174,6 +197,15 @@
             });
             row('refresh',data.refresh_buffer,'','rotate-cw',function () { hide(true); player.refreshBuffer(); });
             if (player.statsForNerds) row('diagnostics',data.stats_labels.title,'','info',function () { hide(false); player.statsForNerds.toggle(gear.el()); });
+            if (darken) {
+                // Keep the native slider outside the ARIA menu of actions.
+                var actions = document.createElement('div');
+                actions.className = 'player-settings-content';
+                actions.setAttribute('role','menu');
+                actions.append(...content.children);
+                content.removeAttribute('role');
+                content.append(darken,actions);
+            }
         }
         function render(next,focus) {
             if (!current()) return;
@@ -194,7 +226,7 @@
                 choices(labels.speed,rates.map(function (rate) { return {label:rate+'×',selected:rate === player.playbackRate(),select:function () { player.playbackRate(rate); }}; }));
             } else if (next === 'appearance') appearance();
             else if (next === 'advanced') advanced();
-            if (focus && panel.open && next !== 'appearance') { var first = content.querySelector('button:not(:disabled),a[href]'); (first || back).focus(); }
+            if (focus && panel.open && next !== 'appearance') { var first = content.querySelector('button:not(:disabled),a[href],input'); (first || back).focus(); }
         }
         function hide(restore) {
             if (!panel.open) return;
@@ -229,7 +261,7 @@
         function refresh() {
             if (!current() || !panel.open || borrowed || queued !== null) return;
             queued = requestAnimationFrame(function () {
-                queued = null; if (!current() || !panel.open || borrowed) return;
+                queued = null; if (!current() || !panel.open || borrowed || route === 'advanced') return;
                 var focused = document.activeElement, wasContent = content.contains(focused), key = focused.dataset.setting, choice = focused.dataset.choice;
                 render(route,false);
                 var next = Array.from(content.querySelectorAll('button,a')).find(function (el) { return key !== undefined ? el.dataset.setting === key : choice !== undefined && el.dataset.choice === choice; });

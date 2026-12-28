@@ -1,4 +1,23 @@
 /* Shared player timeline and controls. Retired style preferences do not select CSS variants. */
+.video-js video.vjs-tech { filter: var(--video-filter, none); }
+.video-js .player-darken {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 8px 12px;
+  font: inherit;
+  color: inherit;
+}
+.player-darken span { font-variant-numeric: tabular-nums; }
+.player-darken input[type=range] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  margin: 0;
+  cursor: pointer;
+}
+
 .video-js.player-style-unified {
   --player-control-height: 40px;
   --player-seek-height: 24px;
