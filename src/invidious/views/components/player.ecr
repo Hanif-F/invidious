@@ -160,7 +160,10 @@
 <script src="/js/clip-player.js?v=<%= ASSET_COMMIT %>"></script>
 <% if use_sabr %>
 <script src="/js/player-shaka.js?v=<%= ASSET_COMMIT %>"></script>
+<% else %>
+<script src="/js/player-videojs.js?v=<%= ASSET_COMMIT %>"></script>
 <% end %>
+<script src="/js/player-controller.js?v=<%= ASSET_COMMIT %>"></script>
 <script src="/js/player.js?v=<%= ASSET_COMMIT %>"></script>
 
 <script src="/js/player-chapters.js?v=<%= ASSET_COMMIT %>"></script>

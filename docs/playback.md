@@ -4,6 +4,15 @@
 
 Watch and embed pages use the same Video.js controls for both playback engines. Classic playback uses Video.js sources supplied by Invidious Companion. Select **SABR** in **Preferences → Playback** or add `quality=sabr` to a watch or embed URL to use Shaka Player.
 
+## Playback controller
+
+On watch and embed pages, [player.js](../assets/js/player.js) creates one Video.js player. The [controller](../assets/js/player-controller.js) installs the adapter selected by the server and exposes it through `player.playback`. The template loads only the selected adapter. The shared UI continues to use Video.js for ordinary media operations, controls and events.
+
+- Desktop and mobile Settings read `qualityOptions()` and `audioOptions()`. Each selectable item supplies its own `select()` callback. Mobile requests compact labels. The [classic adapter](../assets/js/player-videojs.js) maps progressive component items or DASH tracks to these options. Shaka maps its variants and audio tracks to the same format.
+- `diagnostics()` provides active stream metadata and transfer counters. The statistics panel measures common media state and formats the results.
+- `refresh()` captures the playhead and resume intent. Classic playback resets its sources and restores tracks as they appear. Shaka reloads through the SABR loader. The existing `player.refreshBuffer()` entry point calls the same controller.
+- Page suspension cancels pending classic retries and restoration listeners. Player disposal releases the selected adapter. The existing Shaka bridge remains available to the SABR integration.
+
 ## SABR and Companion
 
 The SABR player obtains its own player response in the browser. Requests go through the instance's `/proxy` route. Shaka uses SABR for on-demand video, can fall back to a DASH manifest and plays live manifests through the same proxy. This requires JavaScript. Disabling DASH in `disable_proxy` also disables SABR.

@@ -52,6 +52,7 @@ assume the `tests/frontend` directory unless stated otherwise.
 | `clip-player.test.cjs` | Bounds, source changes and unavailable ranges |
 | `clip-session.test.cjs` | Temporary same-player preview ownership, restoration and lifecycle cleanup |
 | `clip-editor.test.cjs` | Timestamp parsing/formatting, defaults and range validation |
+| `player-controller.test.cjs` | Adapter selection, refresh state, suspension and disposal |
 | `stream-menu.test.cjs` | Rendition grouping, codec/bitrate fallbacks, ties and audio identity |
 | `ui.test.cjs` | Retained product capabilities migrated to current templates/controls, shared touch behavior, metadata and preference contracts |
 | `qol.test.cjs` | Explicit navigation/filtering, Load more/Back, category saves, real-player docking and transcript following |

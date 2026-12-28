@@ -80,39 +80,15 @@
             }
             el.setAttribute('aria-label', title + (value ? ', ' + value : ''));
         }
-        function componentChoices(name, title) {
-            var component = bar.getChild(name);
-            if (!component || !component.items || !component.items.length) return;
-            var items = component.items;
-            row(title, items.filter(function (item) { return item.selected(); }).map(function (item) { return item.options_.label; }).join(', ') || (name === 'qualitySelector' ? player.currentSource().label : ''), function () {
-                choices(title, items.map(function (item) {
-                    return {label: item.options_.label, selected: item.selected(), select: function () {
-                        if (name === 'qualitySelector' && item.source.src === player.currentSource().src) return;
-                        var wasPaused = player.paused();
-                        if (name === 'qualitySelector' && player.hasStarted()) {
-                            player.one('loadeddata', function () { player.hasStarted(true); player.userActive(true); });
-                        }
-                        item.handleClick();
-                        // With preload=none, a paused Firefox source switch needs an
-                        // explicit load before the vendor's safe-seek can restore time.
-                        if (name === 'qualitySelector' && wasPaused) player.ready(function () { player.load(); });
-                    }};
-                }));
-            });
-        }
         function overview() {
             view(labels.settings);
             row(player_data.refresh_buffer, '', function () { panel.close(); player.refreshBuffer(); });
-            if (player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen)) {
-                var qualityOptions = InvidiousStreamMenus.qualityOptions(player);
-                if (qualityOptions.length) row(labels.quality, InvidiousStreamMenus.selectedQualityText(player), function () { choices(labels.quality, qualityOptions); });
-            } else componentChoices('qualitySelector', labels.quality);
-            if (player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen)) {
-                var audioOptions = InvidiousStreamMenus.audioOptions(player);
-                if (audioOptions.some(function (option) { return !option.divider; })) {
-                    row(labels.audio, InvidiousStreamMenus.selectedText(audioOptions), function () { choices(labels.audio, audioOptions); });
-                }
-            } else componentChoices('audioTrackButton', labels.audio);
+            var qualityOptions = player.playback.qualityOptions(true);
+            if (qualityOptions.length) row(labels.quality, player.playback.selectedQualityText(qualityOptions), function () { choices(labels.quality, qualityOptions); });
+            var audioOptions = player.playback.audioOptions(true);
+            if (audioOptions.some(function (option) { return !option.divider; })) {
+                row(labels.audio, InvidiousStreamMenus.selectedText(audioOptions), function () { choices(labels.audio, audioOptions); });
+            }
             var tracks = Array.from(player.textTracks()).filter(function (track) { return track.kind === 'captions' || track.kind === 'subtitles'; });
             if (tracks.length) {
                 var selected = tracks.find(function (track) { return track.mode === 'showing'; });

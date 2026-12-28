@@ -5,7 +5,7 @@
 window.InvidiousShaka = (function () {
     let configure;
 
-    function install(player, video, data) {
+    function install(player, video, data, currentPlayerWork) {
         const container = document.getElementById('sabr-player-container');
         const media = player.tech({IWillNotUseThisInPlugins: true}).el();
         const menus = window.InvidiousStreamMenus;
@@ -239,7 +239,7 @@ window.InvidiousShaka = (function () {
             }));
         }
 
-        async function refresh(family) {
+        async function refresh(family, state) {
             if (refreshing || !currentPlayerWork()) return;
             if (!engine) {
                 if (window.SABRReleaseStartGate) window.SABRReleaseStartGate();
@@ -249,8 +249,8 @@ window.InvidiousShaka = (function () {
             refreshing = true;
             try {
                 const next = SABRPlayer.getReloadOptions();
-                next.startTime = player.currentTime();
-                next.autoplay = !player.paused() || !!player.error();
+                next.startTime = state ? state.position : player.currentTime();
+                next.autoplay = state ? state.resume : !player.paused() || !!player.error();
                 next.startPaused = !next.autoplay;
                 if (family) next.codecPreference = family;
                 container.querySelectorAll('.sabr-error-display').forEach(el => el.remove());
@@ -268,10 +268,32 @@ window.InvidiousShaka = (function () {
             return {track, stats, version: shaka.Player.version};
         }
 
-        player.one('dispose', function () {
+        function diagnostics() {
+            const {track, stats, version} = metrics();
+            const mode = params.listen ? 'SABR audio-only' : 'SABR';
+            if (!stats) return {mode, version: videojs.VERSION};
+            return {
+                mode, version: version || videojs.VERSION,
+                quality: track.height ? track.height + 'p' : track.label,
+                codecs: track.codecs || stats.currentCodecs,
+                fps: track.frameRate,
+                bitrate: track.bandwidth || stats.streamBandwidth,
+                bandwidth: stats.estimatedBandwidth,
+                stats: Object.assign({mediaBytesTransferred: stats.bytesDownloaded}, bridge.requests)
+            };
+        }
+
+        function dispose() {
             engine = null;
             if (window.SABRPlayer) SABRPlayer.dispose().catch(console.warn);
-        });
+        }
+
+        return {
+            qualityOptions, audioOptions, diagnostics, dispose, thumbnails,
+            selectedQualityText: options => menus.selectedText(options),
+            thumbnailSource: () => bridge.board ? '' : null,
+            refresh: state => refresh(undefined, state)
+        };
     }
     return {install, configure: settings => configure(settings)};
 })();

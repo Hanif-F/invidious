@@ -91,18 +91,7 @@
                 el.append(text); el.setAttribute('aria-label',[item.primary || item.label,item.secondary].filter(Boolean).join(', '));
             });
         }
-        function fallbackOptions(name) {
-            var component = bar.getChild(name);
-            return component && component.items ? component.items.map(function (item) {
-                var description = name === 'qualitySelector' ? InvidiousStreamMenus.sourceDescription(item.source) : {};
-                return {label:item.options_.label,primary:description.primary,secondary:description.secondary,selected:name === 'qualitySelector' ? item.source.src === player.currentSource().src : item.selected(),select:function () {
-                    if (name === 'qualitySelector') InvidiousStreamMenus.selectFallbackSource(player,item);
-                    else item.handleClick();
-                }};
-            }) : [];
-        }
-        function quality() { return player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen) ? InvidiousStreamMenus.qualityOptions(player) : fallbackOptions('qualitySelector'); }
-        function audio() { return player.shaka || (video_data.params.quality === 'dash' && !video_data.params.listen) ? InvidiousStreamMenus.audioOptions(player) : fallbackOptions('audioTrackButton'); }
+        var quality = player.playback.qualityOptions, audio = player.playback.audioOptions;
         function captionTrack(track) { return track && (track.kind === 'captions' || track.kind === 'subtitles'); }
         function tracks() { return Array.from(player.textTracks()).filter(captionTrack); }
         function remoteTracks() { return Array.from(player.remoteTextTrackEls ? player.remoteTextTrackEls() : []).filter(function (el) { return captionTrack(el.track); }); }

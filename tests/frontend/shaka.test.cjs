@@ -171,7 +171,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
             return;
         }
         if (['stable','dub','region'].includes(kind)) {
-            const selected = await page.evaluate(() => player.shaka.audioOptions().find(a => a.selected).primary);
+            const selected = await page.evaluate(() => player.playback.audioOptions().find(a => a.selected).primary);
             assert.equal(selected, {stable:'English (Stable Volume)', dub:'Indonesian', region:'English'}[kind]);
             assert.deepEqual(errors, []);
             return;
@@ -227,19 +227,19 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         }
         if (kind === 'audio') {
             assert.equal(await page.evaluate(() => SABRPlayer.getPlayer().getVariantTracks().some(t => t.height)), false);
-            assert.equal(await page.evaluate(() => player.shaka.audioOptions().length), 3);
+            assert.equal(await page.evaluate(() => player.playback.audioOptions().length), 3);
             const selected = await page.evaluate(async () => {
-                const manual = player.shaka.qualityOptions()[1];
+                const manual = player.playback.qualityOptions()[1];
                 manual.select();
                 await player.refreshBuffer();
-                return [manual.primary, player.shaka.qualityOptions().find(q => q.selected).primary];
+                return [manual.primary, player.playback.qualityOptions().find(q => q.selected).primary];
             });
             assert.equal(selected[1], selected[0]);
             await page.evaluate(async () => {
-                player.shaka.qualityOptions()[0].select();
+                player.playback.qualityOptions()[0].select();
                 await player.refreshBuffer();
             });
-            assert.ok(await page.evaluate(() => player.shaka.qualityOptions()[0].selected));
+            assert.ok(await page.evaluate(() => player.playback.qualityOptions()[0].selected));
             assert.deepEqual(errors, []);
             return;
         }
@@ -271,7 +271,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         assert.match(await panel.innerText(),/Quality/);
         await page.keyboard.press('Escape');
         const result = await page.evaluate(() => {
-            const q = player.shaka.qualityOptions(), a = player.shaka.audioOptions();
+            const q = player.playback.qualityOptions(), a = player.playback.audioOptions();
             return {quality:q.map(t => t.primary), audio:a.map(t => t.primary), caption:player.textTracks()[0]?.label,
                 same: SABRPlayer.getVideoElement() === player.tech({IWillNotUseThisInPlugins:true}).el(),
                 board:player.vttThumbnails.getStyleForTime(2.1).background};
@@ -281,16 +281,16 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         assert.equal(result.audio.length,3);
         assert.equal(result.caption,'English');
         assert.match(result.board,/0.jpg/);
-        await page.evaluate(() => player.shaka.audioOptions().find(a => a.primary.includes('Indonesian')).select());
-        await page.waitForFunction(() => player.shaka.audioOptions().some(a => a.selected && a.primary.includes('Indonesian')));
+        await page.evaluate(() => player.playback.audioOptions().find(a => a.primary.includes('Indonesian')).select());
+        await page.waitForFunction(() => player.playback.audioOptions().some(a => a.selected && a.primary.includes('Indonesian')));
         await page.evaluate(() => {
-            player.shaka.qualityOptions()[1].select();
+            player.playback.qualityOptions()[1].select();
             player.volume(0.42);
             player.playbackRate(1.5);
             player.currentTime(1);
             player.textTracks()[0].mode = 'showing';
         });
-        await page.waitForFunction(() => player.textTracks()[0].cues?.length && player.shaka.qualityOptions()[1].selected);
+        await page.waitForFunction(() => player.textTracks()[0].cues?.length && player.playback.qualityOptions()[1].selected);
         await page.evaluate(async () => {
             const refreshing = player.refreshBuffer();
             player.playbackRate(1.25);
@@ -298,7 +298,7 @@ for (const name of (process.env.FRONTEND_BROWSERS || 'chromium,firefox').split('
         });
         await page.waitForFunction(() => document.querySelector('video').playbackRate === 1.5);
         await page.waitForFunction(() => player.currentTime() > 0.8 && player.textTracks()[0]?.mode === 'showing');
-        assert.equal(await page.evaluate(() => player.shaka.audioOptions().some(a => a.selected && a.primary.includes('Indonesian'))),true);
+        assert.equal(await page.evaluate(() => player.playback.audioOptions().some(a => a.selected && a.primary.includes('Indonesian'))),true);
         assert.deepEqual(await page.evaluate(() => [player.volume(), player.playbackRate(), player.paused()]), [0.42,1.5,true]);
         assert.deepEqual(errors, []);
     });

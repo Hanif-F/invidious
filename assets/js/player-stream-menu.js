@@ -223,7 +223,6 @@
     }
 
     function selectedQualityText(player) {
-        if (player.shaka) return selectedText(qualityOptions(player));
         var entries = qualityEntries(player);
         if (!entries.length) return '';
         if (isAutoQuality(player)) return labels.auto || 'Auto';
@@ -430,7 +429,6 @@
     }
 
     function qualityOptions(player) {
-        if (player.shaka) return player.shaka.qualityOptions();
         var entries = qualityEntries(player);
         var levels = entries.map(function (entry) { return entry.level; });
         if (!levels.length) return [];
@@ -635,7 +633,6 @@
     }
 
     function audioOptions(player) {
-        if (player.shaka) return player.shaka.audioOptions();
         var entries = audioEntries(player);
         var regular = entries.filter(function (entry) { return entry.original && !entry.stable; });
         var stable = entries.filter(function (entry) { return entry.original && entry.stable; });
@@ -748,9 +745,11 @@
         return selected ? selected.primary : '';
     }
 
+    // Existing callers may supply a standalone Video.js player without a controller.
     window.InvidiousStreamMenus = {
-        qualityOptions: qualityOptions,
-        selectedQualityText: selectedQualityText,
+        classic: {qualityOptions, audioOptions, selectedQualityText},
+        qualityOptions: player => player.playback ? player.playback.qualityOptions() : qualityOptions(player),
+        selectedQualityText: player => player.playback ? player.playback.selectedQualityText(player.playback.qualityOptions()) : selectedQualityText(player),
         initializeQualitySelection: initializeQualitySelection,
         applyQualityPreference: applyQualityPreference,
         attachQualitySelector: attachQualitySelector,
@@ -760,7 +759,7 @@
         qualitySelection: qualitySelection,
         restoreQualitySelection: restoreQualitySelection,
         rankedQualityLevels: rankedQualityLevels,
-        audioOptions: audioOptions,
+        audioOptions: player => player.playback ? player.playback.audioOptions() : audioOptions(player),
         applyAudioPreference: applyAudioPreference,
         initializeAudioSelection: initializeAudioSelection,
         selectAudioTrack: selectAudioTrack,
