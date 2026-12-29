@@ -9,6 +9,12 @@
 
 
 
+## v2.20261114.1
+
+### Player settings
+
+- Expand **More** to adjust **Darken video**. On desktop, open **Advanced** first. On mobile, **More** is in the main player settings.
+
 ## v2.20261114.0
 
 ### Wrap-up

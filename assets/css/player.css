@@ -1,5 +1,11 @@
 /* Shared player timeline and controls. Retired style preferences do not select CSS variants. */
 .video-js video.vjs-tech { filter: var(--video-filter, none); }
+.video-js .player-settings-more > summary {
+  display: list-item;
+  padding: 12px;
+  cursor: pointer;
+  text-align: start;
+}
 .video-js .player-darken {
   display: grid;
   grid-template-columns: 1fr auto;

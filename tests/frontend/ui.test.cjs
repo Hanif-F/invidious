@@ -2833,6 +2833,9 @@ for (const engine of engines) {
             await page.evaluate(() => { player.hasStarted(true); player.userActive(true); });
             await page.locator(touch ? '.vjs-mobile-settings' : '.vjs-desktop-settings').click();
             if (!touch) await page.getByRole('menuitem', {name:'Advanced', exact:true}).click();
+            const more = page.locator('.player-settings-more > summary');
+            assert.equal(await more.textContent(), 'More');
+            if (!await slider.isVisible()) await more.click();
         }
         await openSettings();
         assert.equal(await slider.inputValue(), '0');

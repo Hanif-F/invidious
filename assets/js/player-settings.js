@@ -31,7 +31,11 @@
         range.addEventListener('input',update);
         window.addEventListener('pagehide',reset);
         player.one('dispose',function () { window.removeEventListener('pagehide',reset); reset(); });
-        return label;
+        var more = document.createElement('details'), summary = document.createElement('summary');
+        more.className = 'player-settings-more';
+        summary.textContent = data.more || 'More';
+        more.append(summary,label);
+        return more;
     }
     window.InvidiousPlayerInterface = {icon:icon,darkenControl:darkenControl};
     if (typeof isMobile === 'function' && isMobile()) return;
@@ -204,7 +208,7 @@
                 actions.setAttribute('role','menu');
                 actions.append(...content.children);
                 content.removeAttribute('role');
-                content.append(darken,actions);
+                content.append(actions,darken);
             }
         }
         function render(next,focus) {
@@ -244,7 +248,7 @@
         on(panel,'keydown',function (event) {
             if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hide(true); return; }
             if (event.key !== 'Tab' && event.target.closest('input,select,textarea')) return;
-            var controls = Array.from(panel.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')).filter(function (el) { return !el.disabled && el.getClientRects().length; });
+            var controls = Array.from(panel.querySelectorAll('button,summary,a[href],input,select,textarea,[tabindex="0"]')).filter(function (el) { return !el.disabled && el.getClientRects().length; });
             var index = controls.indexOf(document.activeElement);
             if (event.key === 'Tab' || ['ArrowUp','ArrowDown','Home','End'].includes(event.key)) {
                 event.preventDefault(); event.stopPropagation(); if (!controls.length) return;
